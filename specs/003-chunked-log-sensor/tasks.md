@@ -9,7 +9,7 @@
 - [x] T001 [P] [US1] `core/tests/event_log_test.cpp` then `core/include/bsn/event_log.hpp` +
   `core/src/event_log.cpp`: append, wrap after 64, oldest-first `at`/`serialize`, byte layout,
   cap too small, clear
-- [ ] T002 [P] [US1] `core/tests/sensor_test.cpp` then `core/include/bsn/sensor.hpp` +
+- [x] T002 [P] [US1] `core/tests/sensor_test.cpp` then `core/include/bsn/sensor.hpp` +
   `core/src/sensor.cpp`: every drawn transition, outputs (buzzer/fan) per state, hysteresis
   boundary (`threshold − hysteresis` stays VENTING), warm-up ignores readings, auto-vent timer,
   cooldown timer and re-alarm, silence semantics, full (state × command) rejection table, log
