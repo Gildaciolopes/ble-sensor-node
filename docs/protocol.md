@@ -96,15 +96,46 @@ it replies with:
 A `LOG_CHUNK` with no data bytes is valid when `offset <= total_len`; it reports an empty log
 (`total_len = 0`). Senders apply the same checks before encoding.
 
-## Reliability rules (draft)
+## Reliability rules
 
-- Every command and every `LOG_CHUNK` must be acknowledged. Telemetry is fire-and-forget.
-- Sender keeps one frame in flight (stop-and-wait) in v0.1. Timeout → retransmit with the
-  **same** `SEQ`. After `N` retries the transfer fails and the state machine reports it.
-- Receiver remembers the last accepted `SEQ` per direction: a duplicate is ACKed again but not
-  re-applied (idempotent).
+- **Reliable frames**: every command (`CMD_*`) and every `LOG_CHUNK` must be acknowledged.
+  `TELEMETRY`, `STATUS`, `ACK` and `NACK` are fire-and-forget.
+- **Stop-and-wait** (v0.1): one reliable frame in flight per direction. A new send while waiting
+  is refused as busy. Each new reliable frame takes the next `SEQ` (255 wraps to 0).
+- **Timeout**: no matching `ACK` within the timeout (default **500 ms**) → retransmit the
+  identical frame (same `SEQ`, same bytes). A `NACK` for the in-flight `SEQ` triggers the same
+  retransmission at once. Both count as retries; after `N` retries (default **5**, so 6 attempts)
+  the transfer fails and the owner is told. `ACK`/`NACK` for any other `SEQ` are ignored.
+- **`SEQ` of unreliable frames**: `ACK` and `NACK` frames carry the `SEQ` they answer (also in
+  their payload). `TELEMETRY` and `STATUS` use a separate rolling counter that never touches the
+  reliable sequence.
+- **Duplicates**: the receiver remembers the last accepted reliable `SEQ`. A frame whose `SEQ` is
+  equal to it or up to 127 behind is a duplicate: it is ACKed again but **not re-applied**
+  (idempotent). Any other `SEQ`, normally `last + 1`, is applied. After a reset the first reliable
+  frame is accepted whatever its `SEQ`.
+- **Invalid payloads**: a reliable (or unknown-type) frame that passes the CRC but fails payload
+  validation gets a `NACK` with the reason (`0x02`, `0x03`, `0x04`); it is not applied and does
+  not update the last `SEQ`. A frame with a bad CRC is not answered (its `SEQ` cannot be
+  trusted); the sender's timeout recovers it.
+- **Reset / disconnect**: aborts the in-flight frame (reported as failed), clears the parser and
+  the duplicate state, and restarts the sender's `SEQ` at 0.
 - The streaming parser resynchronizes by scanning for the next `SOF` after any invalid frame
   (see "Streaming parser and resynchronization").
+- Time comes from an injected clock; deadlines compare 32-bit milliseconds wrap-safely.
+
+### Fault-injection link (tests)
+
+Host tests connect two endpoints through an in-memory link. Each direction has a delay and
+independent probabilities (integer parts per million, fixed seed) to drop a packet, flip one bit,
+deliver it twice, or delay it so later packets overtake it. Results are identical on every run
+and compiler.
+
+Reference result (`core/tests/transfer_test.cpp`, fixed seed, 10 ms link delay, 100 ms timeout,
+up to 12 retries): **4,096 bytes sent as 32 `LOG_CHUNK`s of 128 bytes over a link dropping 30% of
+packets in each direction arrive intact, each chunk applied exactly once, after 42
+retransmissions** (26 of 74 data packets and 16 of 48 ACKs lost; 4.84 s of simulated time).
+The same transfer also completes under mixed faults (10% drop, 10% duplicate, 10% reorder,
+5% bit corruption, five seeds), and a 300-frame transfer exercises the `SEQ` wrap.
 
 ## Human-readable form
 
