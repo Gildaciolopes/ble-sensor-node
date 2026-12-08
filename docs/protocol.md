@@ -96,6 +96,43 @@ it replies with:
 A `LOG_CHUNK` with no data bytes is valid when `offset <= total_len`; it reports an empty log
 (`total_len = 0`). Senders apply the same checks before encoding.
 
+## Commands and device behaviour
+
+An `ACK` means the command was delivered and its payload is valid, not that the device accepted
+it. The sensor state machine decides; a rejected command changes nothing, is counted, and the
+outcome is visible in the next `TELEMETRY` / `STATUS`.
+
+| Command | Accepted when |
+|---|---|
+| `CMD_SET_THRESHOLD` | any state, if `threshold_ppm > hysteresis_ppm` |
+| `CMD_FAN on=1` | only in `ALARM` (→ `VENTING`) |
+| `CMD_FAN on=0` | never: the fan is driven by the state machine for safety |
+| `CMD_SILENCE_ALARM` | only in `ALARM` (buzzer off, fan unchanged) |
+| `CMD_GET_LOG` | any state, unless a log transfer is already running |
+
+The device sends `TELEMETRY` every second (`telemetry_ms`, default 1,000).
+
+## Event log transfer
+
+The device keeps the latest 64 sensor transitions in a ring buffer. Each record is 8 bytes,
+little-endian: `uptime_s:u32`, `from:u8`, `to:u8`, `ppm:u16` (state codes as in `TELEMETRY`).
+`CMD_GET_LOG` makes the device snapshot the log (oldest record first, at most 512 bytes) and send
+it as reliable `LOG_CHUNK`s, one in flight at a time. An empty log is one `LOG_CHUNK` with
+`total_len = 0`.
+
+Data bytes per chunk are `min(ATT_MTU − 15, 502)`: 3 bytes of ATT header, 8 of frame overhead and
+4 of `total_len` + `offset`. An `ATT_MTU` below 23 counts as 23. Over UART the maximum is used.
+
+| `ATT_MTU` | Data bytes per chunk | Chunks for a full 512-byte log |
+|---:|---:|---:|
+| 23 (BLE default) | 8 | 64 |
+| 185 (iOS typical) | 170 | 4 |
+| 517 (maximum) | 502 | 2 |
+
+A running transfer keeps its chunk size if the MTU changes. The app accepts chunks only in order
+(`offset` equal to the bytes received so far, same `total_len`); anything else fails the
+transfer, and a `total_len` larger than the app's buffer is reported as too large.
+
 ## Reliability rules
 
 - **Reliable frames**: every command (`CMD_*`) and every `LOG_CHUNK` must be acknowledged.

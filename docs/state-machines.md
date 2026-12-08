@@ -15,8 +15,26 @@ stateDiagram-v2
     VENTING --> COOLDOWN: ppm < threshold - hysteresis
     COOLDOWN --> MONITORING: cooldown elapsed
     COOLDOWN --> ALARM: ppm >= threshold
-    ALARM --> ALARM: CMD_SILENCE_ALARM (buzzer off, fan stays on)
+    ALARM --> ALARM: CMD_SILENCE_ALARM (buzzer off, fan unchanged)
 ```
+
+Triggers and outputs (defaults in brackets):
+
+| Transition | Trigger | Outputs after it |
+|---|---|---|
+| `IDLE → MONITORING` | warm-up elapsed [10 s]; readings during warm-up are ignored | buzzer off, fan off |
+| `MONITORING → ALARM` | `ppm >= threshold` [300] | buzzer on, fan off |
+| `ALARM → VENTING` | `CMD_FAN on=1`, or `auto_vent_ms` in `ALARM` [2 s] | buzzer on (unless silenced), fan on |
+| `VENTING → COOLDOWN` | `ppm < threshold − hysteresis` [50] (strict) | buzzer off, fan on |
+| `COOLDOWN → MONITORING` | `cooldown_ms` elapsed in `COOLDOWN` [30 s] and latest reading `< threshold` | buzzer off, fan off |
+| `COOLDOWN → ALARM` | `ppm >= threshold` | buzzer on, fan off |
+| `ALARM → ALARM` | `CMD_SILENCE_ALARM` | buzzer off; silence lasts until `COOLDOWN` |
+
+At most one transition happens per reading: timers are checked first, then the reading (so a
+reading that arrives exactly when warm-up ends is evaluated on the next one). `COOLDOWN →
+MONITORING` also requires the latest reading to be below the threshold. A new threshold applies
+from the next reading. Every transition appends a record to the event log. Commands whose transition is not drawn are
+rejected without side effects (see `docs/protocol.md`, "Commands and device behaviour").
 
 ## BLE link (device side)
 
