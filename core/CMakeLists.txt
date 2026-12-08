@@ -1,0 +1,26 @@
+add_library(bsn_core
+  src/crc16.cpp
+)
+target_include_directories(bsn_core PUBLIC include)
+target_compile_features(bsn_core PUBLIC cxx_std_17)
+target_compile_options(bsn_core PRIVATE
+  $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic -Wconversion -Werror>
+)
+
+if(BSN_BUILD_TESTS)
+  include(FetchContent)
+  FetchContent_Declare(googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+  )
+  set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+  set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(googletest)
+
+  add_executable(bsn_core_tests
+    tests/crc16_test.cpp
+  )
+  target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
+  include(GoogleTest)
+  gtest_discover_tests(bsn_core_tests)
+endif()

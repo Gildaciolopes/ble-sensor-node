@@ -1,0 +1,12 @@
+build/
+cmake-build-*/
+firmware/.pio/
+.vscode/
+.idea/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+.build/
+.env
+.env.*

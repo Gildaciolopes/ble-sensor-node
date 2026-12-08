@@ -1,0 +1,97 @@
+# BLE Sensor Node
+
+[![CI](https://github.com/Gildaciolopes/ble-sensor-node/actions/workflows/ci.yml/badge.svg)](https://github.com/Gildaciolopes/ble-sensor-node/actions/workflows/ci.yml)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C)
+![Swift](https://img.shields.io/badge/Swift-CoreBluetooth-F05138)
+![status](https://img.shields.io/badge/status-in%20progress-orange)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+A gas-leak sensor node that talks to an iPhone over **Bluetooth Low Energy**, built around a
+portable **C++17 protocol core**: binary framing, CRC16, sequence numbers, ACK/NACK,
+retransmission and MTU-aware chunked transfers, driven by explicit state machines.
+
+The goal is **reliable data transfer over an unreliable radio link**: every transfer must survive
+dropped, duplicated, reordered and corrupted packets, and that is proven by fault-injection tests,
+not assumed.
+
+> **Status: work in progress.** This repository is built in the open, spec first. The checklist
+> below shows exactly what works today. Nothing is marked done until it has tests and runs in CI.
+
+## Why it runs without hardware
+
+The device logic lives in a hardware-independent C++ core. The same core runs on three targets:
+
+| Target | Transport | Hardware needed |
+|---|---|---|
+| **macOS device simulator** (Swift + `CBPeripheralManager`) | **Real BLE** (the Mac's radio acts as the device) | none: any Mac |
+| **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | BLE on real boards, **UART** in the [Wokwi](https://wokwi.com) simulator | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
+| **Host tests** (GoogleTest) | In-memory link with fault injection (drop / duplicate / reorder / corrupt) | none |
+
+Clients:
+
+- **iOS app** (Swift + `CoreBluetooth`, central role): scan, connect, subscribe, send commands,
+  reconnect with backoff. Runs on a physical iPhone (the iOS Simulator has no Bluetooth).
+- **Linux CLI** (C++): decodes binary frames into human-readable lines, e.g.
+  `CMD SET_THRESHOLD seq=12 value=350ppm crc=OK`.
+
+```mermaid
+flowchart LR
+    subgraph core["core/ (C++17, no hardware deps)"]
+        P[protocol: framing, CRC16, ACK/NACK, retransmit, chunking]
+        SM[state machines: sensor, link, transfer]
+    end
+    core --> SIM["sim-macos/ (Swift, CBPeripheralManager)"]
+    core --> FW["firmware/ (ESP32, NimBLE / UART in Wokwi)"]
+    core --> CLI["tools/cli/ (Linux decoder)"]
+    SIM <-- BLE GATT --> IOS["ios-app/ (Swift, CoreBluetooth)"]
+    FW <-- BLE GATT --> IOS
+```
+
+## Roadmap
+
+- [x] Repository, CI (Ubuntu: CMake + GoogleTest; ESP32 firmware build with PlatformIO)
+- [x] CRC-16/CCITT-FALSE with reference test vectors
+- [x] Draft protocol and state machine specs ([docs/protocol.md](docs/protocol.md), [docs/state-machines.md](docs/state-machines.md))
+- [ ] Frame encoder/decoder with a streaming parser (resyncs after garbage and corrupted bytes)
+- [ ] Reliable transfer: sequence numbers, ACK/NACK, timeout + retransmit, duplicate detection
+- [ ] Fault-injection link + tests (drop / duplicate / reorder / corrupt, fixed seeds)
+- [ ] MTU-aware chunked transfer (device event log → app)
+- [ ] Sensor state machine (`IDLE → MONITORING → ALARM → VENTING → COOLDOWN`)
+- [ ] Linux CLI decoder
+- [ ] macOS device simulator over real BLE (C API bridge to the C++ core)
+- [ ] iOS app: connection state machine, telemetry, commands
+- [ ] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART (Wokwi) and BLE (NimBLE)
+
+## Build and test
+
+Requirements: CMake ≥ 3.20, a C++17 compiler, [uv](https://docs.astral.sh/uv/) (pinned
+clang-format), Python 3 (for PlatformIO).
+
+```bash
+make build      # configure + build the C++ core
+make test       # run the GoogleTest suite
+make lint       # clang-format check
+make firmware   # build the ESP32 firmware (installs PlatformIO through pip if missing)
+```
+
+## Repository layout
+
+```
+core/        portable C++17 protocol + state machines, GoogleTest suite
+firmware/    ESP32 (PlatformIO); Wokwi diagram for simulation
+sim-macos/   macOS app acting as the BLE device (planned)
+ios-app/     iOS central app in Swift (planned)
+tools/cli/   Linux frame decoder (planned)
+docs/        protocol, state machines, architecture, feasibility notes
+```
+
+## Documentation
+
+- [Protocol specification (draft)](docs/protocol.md)
+- [State machines](docs/state-machines.md)
+- [Architecture and design decisions](docs/architecture.md)
+- [Feasibility study: building it without hardware](docs/feasibility.md)
+
+## License
+
+MIT © Gildácio Lopes
