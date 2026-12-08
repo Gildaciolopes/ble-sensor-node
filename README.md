@@ -57,8 +57,10 @@ flowchart LR
 - [x] Fault-injection link + tests (drop / duplicate / reorder / corrupt, fixed seeds): 4 KB
       arrives intact over a link losing 30% of packets each way, after 42 retransmissions
       ([details](docs/protocol.md#fault-injection-link-tests))
-- [ ] MTU-aware chunked transfer (device event log → app)
-- [ ] Sensor state machine (`IDLE → MONITORING → ALARM → VENTING → COOLDOWN`)
+- [x] MTU-aware chunked transfer (device event log → app; tested at ATT_MTU 23, 185 and 517 over a
+      lossy link)
+- [x] Sensor state machine (`IDLE → MONITORING → ALARM → VENTING → COOLDOWN`), with hysteresis
+      and every undrawn transition rejected by tests
 - [ ] Linux CLI decoder
 - [ ] macOS device simulator over real BLE (C API bridge to the C++ core)
 - [ ] iOS app: connection state machine, telemetry, commands

@@ -28,15 +28,15 @@
 
 ## Phase 3: User Story 3 — device node (P2)
 
-- [ ] T004 [US3] `core/tests/device_test.cpp` then `core/include/bsn/device.hpp` +
+- [x] T004 [US3] `core/tests/device_test.cpp` then `core/include/bsn/device.hpp` +
   `core/src/device.cpp`: telemetry cadence; commands applied once despite duplicates; full
   scenario over `FaultyLink` (app endpoint ↔ device): threshold, rising ppm → ALARM in telemetry,
   silence, fan on → VENTING, falling ppm → COOLDOWN → MONITORING, `CMD_GET_LOG` → app reassembles
   a log equal to `device.log()` serialized; GET_LOG while active refused; disconnect aborts
-- [ ] T005 Docs: `docs/protocol.md` (log record format, chunk sizing table for MTU 23/185/517, ACK
+- [x] T005 Docs: `docs/protocol.md` (log record format, chunk sizing table for MTU 23/185/517, ACK
   semantics, command validity per state) and `docs/state-machines.md` (triggers, outputs,
   defaults, rejection rule)
-- [ ] T006 README: tick "MTU-aware chunked transfer" and "Sensor state machine" after green CI
+- [x] T006 README: tick "MTU-aware chunked transfer" and "Sensor state machine" after green CI
 
 ## Dependencies
 
