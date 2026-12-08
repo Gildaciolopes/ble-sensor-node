@@ -52,7 +52,7 @@ flowchart LR
 - [x] Repository, CI (Ubuntu: CMake + GoogleTest; ESP32 firmware build with PlatformIO)
 - [x] CRC-16/CCITT-FALSE with reference test vectors
 - [x] Draft protocol and state machine specs ([docs/protocol.md](docs/protocol.md), [docs/state-machines.md](docs/state-machines.md))
-- [ ] Frame encoder/decoder with a streaming parser (resyncs after garbage and corrupted bytes)
+- [x] Frame encoder/decoder with a streaming parser (resyncs after garbage and corrupted bytes)
 - [ ] Reliable transfer: sequence numbers, ACK/NACK, timeout + retransmit, duplicate detection
 - [ ] Fault-injection link + tests (drop / duplicate / reorder / corrupt, fixed seeds)
 - [ ] MTU-aware chunked transfer (device event log → app)

@@ -54,7 +54,7 @@ implementation and must fail first.
   frames in order, zero damaged delivered; second run with the same seed gives identical stats
 - [x] T011 Update `docs/protocol.md`: max payload 506, sensor state codes, payload validation
   rules, parser resync rule, 16-bit CRC limit (FR-018)
-- [ ] T012 Tick README roadmap item "Frame encoder/decoder with a streaming parser" (only after
+- [x] T012 Tick README roadmap item "Frame encoder/decoder with a streaming parser" (only after
   CI is green on the PR)
 - [x] T013 Run gates: `make build && make test && make lint && make test-linux && make firmware`
 

@@ -53,7 +53,8 @@ Receivers feed bytes in pieces of any size. The parser keeps at most one frame (
    rejected.
 4. After any rejection it drops **only the rejected `SOF` byte** and rescans the bytes it had
    already buffered for the next `SOF`. A corrupted or truncated frame that declares a long
-   `LEN` therefore never swallows the valid frames that follow it.
+   `LEN` therefore never swallows the valid frames that follow it. They are delayed until the
+   bogus candidate's `8 + LEN` bytes have arrived (at most 514), then recovered by the rescan.
 
 The parser checks framing only. A frame with a valid CRC and an unknown `TYPE` is delivered,
 so the receiver still knows its `SEQ` and can reply `NACK` with reason `0x02`. The parser has no
