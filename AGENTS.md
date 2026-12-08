@@ -23,6 +23,7 @@ Portfolio project, public on GitHub, built with spec-driven development. Read fi
 
 ```bash
 make build && make test && make lint
+make test-linux      # GCC on Ubuntu in Docker Compose
 make firmware        # when core/ or firmware/ changes
 ```
 
@@ -32,3 +33,7 @@ make firmware        # when core/ or firmware/ changes
 - The iOS Simulator has no Bluetooth: iOS BLE behaviour is verified on a physical iPhone by the
   owner; agents cannot run it. Keep BLE adapters thin and the logic in `core/`.
 - Wokwi has no Bluetooth: the ESP32 firmware uses UART there.
+- Linux checks run in Docker Compose (`make test-linux`). Containers have no Bluetooth: Linux
+  covers build, unit tests and the CLI, never live BLE.
+- Owner's devices: MacBook Air (Apple silicon) as the BLE peripheral, iPhone 15 on iOS 26 as the
+  central. iOS simulators are for UI and fake-central tests only.

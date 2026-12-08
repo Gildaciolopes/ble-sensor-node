@@ -25,7 +25,7 @@ The device logic lives in a hardware-independent C++ core. The same core runs on
 |---|---|---|
 | **macOS device simulator** (Swift + `CBPeripheralManager`) | **Real BLE** (the Mac's radio acts as the device) | none: any Mac |
 | **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | BLE on real boards, **UART** in the [Wokwi](https://wokwi.com) simulator | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
-| **Host tests** (GoogleTest) | In-memory link with fault injection (drop / duplicate / reorder / corrupt) | none |
+| **Host tests** (GoogleTest, macOS/Clang + Linux/GCC in Docker) | In-memory link with fault injection (drop / duplicate / reorder / corrupt) | none |
 
 Clients:
 
@@ -70,6 +70,7 @@ clang-format), Python 3 (for PlatformIO).
 ```bash
 make build      # configure + build the C++ core
 make test       # run the GoogleTest suite
+make test-linux # same suite on Ubuntu 24.04 + GCC in Docker Compose
 make lint       # clang-format check
 make firmware   # build the ESP32 firmware (installs PlatformIO through pip if missing)
 ```

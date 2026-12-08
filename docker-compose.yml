@@ -1,0 +1,16 @@
+# Reproducible Linux checks: `make test-linux` (or `docker compose run --rm linux-tests`).
+services:
+  linux-tests:
+    build:
+      context: .
+      dockerfile: docker/linux.Dockerfile
+    volumes:
+      - .:/src:ro
+      - linux-build:/build
+    command: >
+      bash -c "cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      && cmake --build /build
+      && ctest --test-dir /build --output-on-failure"
+
+volumes:
+  linux-build:

@@ -22,6 +22,7 @@
 | D4 | Stop-and-wait in v0.1 | Simplest correct design; windowing only if measurements justify it |
 | D5 | Fault injection with fixed seeds | Reproducible tests for packet loss, duplication, reordering and corruption |
 | D6 | macOS as the BLE device during development | Real radio link with zero hardware cost; ESP32 path stays buildable in CI |
+| D8 | Linux checks in Docker Compose | Reproducible GCC build next to macOS Clang; no Bluetooth in containers, so live BLE stays Mac ↔ iPhone |
 | D7 | Linux live capture through BlueZ D-Bus is optional | Offline decoding of hex dumps covers the requirement; avoids pulling a BUSL-licensed BLE library |
 
 ## Gates
@@ -30,5 +31,6 @@ Every change must keep these green (also run in CI):
 
 ```bash
 make build && make test && make lint
+make test-linux # Ubuntu + GCC in Docker Compose
 make firmware   # when firmware/ or core/ changes
 ```

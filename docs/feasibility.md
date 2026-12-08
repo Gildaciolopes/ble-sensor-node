@@ -1,7 +1,8 @@
 # Feasibility study: building it without hardware
 
-Constraint: no ESP32 board, no budget for parts. Available: a Mac (with Bluetooth), an iPhone,
-and a Linux laptop (with Bluetooth). Research done on 2026-12-08.
+Constraint: no ESP32 board, no budget for parts. Available: a MacBook Air (Apple silicon, Bluetooth),
+an iPhone 15 on iOS 26, Xcode iOS simulators, and Docker Compose for Linux. Research done on
+2026-12-08.
 
 | Question | Answer | Source |
 |---|---|---|
@@ -14,7 +15,9 @@ and a Linux laptop (with Bluetooth). Research done on 2026-12-08.
 | Does Wokwi have a gas sensor? | Yes, `wokwi-gas-sensor` (MQ2, analog + digital out) | [Wokwi gas sensor](https://docs.wokwi.com/parts/wokwi-gas-sensor) |
 | Can Wokwi run in CI? | Yes, `wokwi/wokwi-ci-action`, free tier 50 simulation minutes / 30 days, 5 min per run | [Wokwi CI](https://docs.wokwi.com/wokwi-ci/github-actions) |
 | Can the ESP32 firmware be built in CI without a board? | Yes, PlatformIO `pio run` on GitHub Actions; NimBLE-Arduino via `lib_deps` | [PlatformIO + GitHub Actions](https://docs.platformio.org/en/stable/integration/ci/github-actions.html), [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) |
-| Can Linux talk to the Mac peripheral? | Yes, manually with `bluetoothctl` → `menu gatt` (`read`, `notify on`). A C++ client through SimpleBLE is possible but the library is BUSL-1.1 since 2025, so BlueZ D-Bus directly is preferred | [bluetoothctl-gatt(1)](https://man.archlinux.org/man/bluetoothctl-gatt.1.en), [SimpleBLE](https://github.com/OpenBluetoothToolbox/SimpleBLE) |
+| Where do Linux checks run? | Docker Compose (`make test-linux`, Ubuntu 24.04 + GCC), next to the macOS/Clang build. Containers on macOS run inside a VM with **no access to the Mac's Bluetooth radio**, so Linux covers build, unit tests and the CLI decoder, not live BLE | Docker / Colima architecture |
+| Live BLE from Linux later? | Possible on a native Linux host with `bluetoothctl` → `menu gatt` or BlueZ D-Bus. A C++ client through SimpleBLE is possible but the library is BUSL-1.1 since 2025, so BlueZ D-Bus directly is preferred | [bluetoothctl-gatt(1)](https://man.archlinux.org/man/bluetoothctl-gatt.1.en), [SimpleBLE](https://github.com/OpenBluetoothToolbox/SimpleBLE) |
+| What are the iOS simulators good for? | UI, unit tests and the connection state machine against a fake central. Real BLE only on the iPhone 15 | Apple documentation |
 
 ## Conclusion
 
