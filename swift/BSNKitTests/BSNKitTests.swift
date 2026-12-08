@@ -130,4 +130,59 @@ final class DeviceSimulatorTests: XCTestCase {
         sim.sendStatus()
         XCTAssertTrue(written.contains { FrameRouter.route($0) == .status })
     }
+
+    func testDroppedPacketsAppearAsFaultLinesInFrameLog() {
+        let sim = makeSim()
+        sim.setFaults(drop: 100, corrupt: 0, duplicate: 0, seed: 7)
+        sim.sendStatus()
+        let drops = sim.frameLog.filter { $0.line == "FAULT dropped outgoing packet" }
+        XCTAssertEqual(drops.count, 1)
+        XCTAssertEqual(drops.first?.direction, .outgoing)
+        XCTAssertEqual(UInt32(drops.count), sim.faultStats.outDropped)
+    }
+
+    func testDropAllWritesNothingAndClearingRestores() {
+        let sim = makeSim()
+        sim.setFaults(drop: 100, corrupt: 0, duplicate: 0, seed: 7)
+        sim.sendStatus()
+        for _ in 0..<150 {
+            clock += 10
+            sim.poll()
+        }
+        XCTAssertTrue(written.isEmpty)
+        XCTAssertGreaterThan(sim.faultStats.outDropped, 0)
+
+        sim.clearFaults()
+        XCTAssertEqual(sim.faultStats, FaultStats())
+        sim.sendStatus()
+        XCTAssertEqual(written.filter { FrameRouter.route($0) == .status }.count, 1)
+    }
+
+    func testDuplicateAndIncomingDropCounted() {
+        let sim = makeSim()
+        sim.setFaults(drop: 0, corrupt: 0, duplicate: 100, seed: 3)
+        sim.sendStatus()
+        XCTAssertEqual(written.count, 2)
+        XCTAssertEqual(sim.faultStats.outDuplicated, 1)
+
+        sim.setFaults(drop: 100, corrupt: 0, duplicate: 0, seed: 3)
+        sim.receive(withCRC([0x01, 0x10, 0x00, 0x02, 0x00, 0x90, 0x01]))
+        XCTAssertEqual(sim.faultStats.inDropped, 1)
+        XCTAssertNotEqual(sim.state.threshold, 400)
+    }
+
+    func testPercentToPpm() {
+        XCTAssertEqual(DeviceSimulator.ppm(0), 0)
+        XCTAssertEqual(DeviceSimulator.ppm(30), 300_000)
+        XCTAssertEqual(DeviceSimulator.ppm(100), 1_000_000)
+        XCTAssertEqual(DeviceSimulator.ppm(250), 1_000_000)
+        XCTAssertEqual(DeviceSimulator.ppm(-5), 0)
+        XCTAssertEqual(DeviceSimulator.ppm(.nan), 0)
+    }
+
+    func testStateCountersTrackTraffic() {
+        let sim = makeSim()
+        sim.receive(withCRC([0x01, 0x10, 0x00, 0x02, 0x00, 0x90, 0x01]))
+        XCTAssertEqual(sim.state.framesReceived, 1)
+    }
 }

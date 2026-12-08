@@ -28,10 +28,10 @@
 
 ## Phase 3: App
 
-- [ ] T003 `sim-macos/project.yml`, `sim-macos/Sources/` (App, `PeripheralController` adapter for
+- [x] T003 `sim-macos/project.yml`, `sim-macos/Sources/` (App, `PeripheralController` adapter for
   `CBPeripheralManager`, SwiftUI views: status, sensor, faults, counters, frame log),
   `Info.plist`, entitlements; `make sim-macos` (xcodegen generate + `xcodebuild … CODE_SIGNING_ALLOWED=NO`);
   CI job `macos` (swift test + app build); `sim-macos/README.md` with run steps and the manual
   nRF Connect / LightBlue script
-- [ ] T004 Docs: `docs/architecture.md` (Swift package layout, routing, queue), `docs/protocol.md`
+- [x] T004 Docs: `docs/architecture.md` (Swift package layout, routing, queue), `docs/protocol.md`
   (local name, characteristic routing), README status note (no tick until the owner's manual test)

@@ -47,3 +47,15 @@ jobs:
       - name: Build firmware
         working-directory: firmware
         run: pio run
+
+  macos:
+    name: macOS (SwiftPM tests, unsigned app build)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift tests
+        run: swift test
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build simulator app (unsigned)
+        run: make sim-macos

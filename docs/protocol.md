@@ -217,4 +217,13 @@ Custom 128-bit service `24AC5FA0-0C71-4872-A05F-17D09B4B597A`.
 | `response` | `AAF9A53A-F5B1-4A7F-BDA7-2952E5E01DF4` | notify | `ACK`, `NACK`, `LOG_CHUNK` |
 | `status` | `FFC04E30-313C-4784-A123-0F1D9C7D01EA` | read | `STATUS` frame |
 
+The device advertises the local name `BSN-Sim` (macOS simulator) and the service UUID. Outgoing
+frames are mapped by `TYPE`: `TELEMETRY` → `telemetry`, `ACK` / `NACK` / `LOG_CHUNK` →
+`response`, `STATUS` → `status` (served on read). One notification or write carries exactly one
+frame. When CoreBluetooth's notification queue is full the device keeps packets in order and
+retries when it is ready again; under prolonged pressure it drops the oldest telemetry first and
+never drops a response. The first subscription to `telemetry` or `response` starts a session
+(device link state reset) and `ATT_MTU` is taken as `maximumUpdateValueLength + 3`; when no central
+is subscribed the session ends (in-flight transfer aborted).
+
 Over UART the same frames are sent back to back on a single byte stream.
