@@ -1,5 +1,7 @@
 BUILD_DIR ?= build
 CLANG_FORMAT ?= uvx clang-format==23.1.5
+# Use an installed PlatformIO, else run it through uv (pip --user is blocked by PEP 668 on macOS).
+PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
 .PHONY: build test lint test-linux format firmware clean
@@ -21,8 +23,7 @@ format:
 	$(CLANG_FORMAT) -i $(CPP_SOURCES)
 
 firmware:
-	@command -v pio >/dev/null 2>&1 || python3 -m pip install --user --quiet platformio
-	cd firmware && pio run
+	cd firmware && $(PIO) run
 
 clean:
 	rm -rf $(BUILD_DIR) firmware/.pio

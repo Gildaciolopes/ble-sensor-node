@@ -29,13 +29,37 @@ All multi-byte integers are **little-endian**.
 | 6 | `LEN` | `PAYLOAD` | Type-specific |
 | 6+`LEN` | 2 | `CRC` | CRC-16/CCITT-FALSE over `VER..PAYLOAD` (SOF excluded) |
 
-Overhead: 8 bytes. Maximum payload: limited by the negotiated transport MTU
-(BLE: `ATT_MTU - 3 - 8`).
+Overhead: 8 bytes. Maximum payload: **506 bytes** (`kMaxPayload`), so the largest frame (514
+bytes) fits one BLE notification at the largest `ATT_MTU` (517 − 3 ATT header − 8). A smaller
+negotiated MTU is handled by chunking (`LOG_CHUNK`), never by the framing layer. A header with
+`LEN > 506` is invalid.
 
 ### CRC
 
 CRC-16/CCITT-FALSE: polynomial `0x1021`, initial value `0xFFFF`, no reflection, no final XOR.
 Check value: `crc16("123456789") == 0x29B1`.
+
+A 16-bit CRC detects every single-bit error and every burst up to 16 bits, but a random
+corruption still passes with probability about 2⁻¹⁶. That residual risk is accepted for v0.1.
+
+### Streaming parser and resynchronization
+
+Receivers feed bytes in pieces of any size. The parser keeps at most one frame (514 bytes) and:
+
+1. Discards bytes until it sees `SOF`.
+2. Rejects the candidate as soon as `VER != 0x01` (2 bytes buffered) or `LEN > 506` (6 bytes
+   buffered), without waiting for the payload.
+3. When `8 + LEN` bytes are buffered, checks the CRC: match → the frame is delivered; mismatch →
+   rejected.
+4. After any rejection it drops **only the rejected `SOF` byte** and rescans the bytes it had
+   already buffered for the next `SOF`. A corrupted or truncated frame that declares a long
+   `LEN` therefore never swallows the valid frames that follow it. They are delayed until the
+   bogus candidate's `8 + LEN` bytes have arrived (at most 514), then recovered by the rescan.
+
+The parser checks framing only. A frame with a valid CRC and an unknown `TYPE` is delivered,
+so the receiver still knows its `SEQ` and can reply `NACK` with reason `0x02`. The parser has no
+clock: on disconnect its owner resets it, dropping any partial frame. It counts delivered
+frames, discarded bytes and rejections by reason (bad version, bad length, bad CRC).
 
 ## Message types (draft)
 
@@ -54,6 +78,24 @@ Check value: `crc16("123456789") == 0x29B1`.
 NACK reasons: `0x01` bad CRC, `0x02` unknown type, `0x03` bad length, `0x04` invalid value,
 `0x05` busy.
 
+Sensor state codes (`TELEMETRY.state`): `0` `IDLE`, `1` `MONITORING`, `2` `ALARM`, `3` `VENTING`,
+`4` `COOLDOWN`.
+
+### Payload validation
+
+Every payload has a fixed size, except `LOG_CHUNK` (4 bytes + 0..502 data bytes). A receiver
+interprets a delivered frame and rejects it with exactly one reason, which is the `NACK` reason
+it replies with:
+
+| Check | Reason |
+|---|---|
+| `TYPE` not in the table above | `0x02` unknown type |
+| Payload size differs from the type's size (`LOG_CHUNK`: fewer than 4 bytes) | `0x03` bad length |
+| `state > 4`; `on` or `fan_on` not `0`/`1`; `LOG_CHUNK` `offset + data bytes > total_len`; `NACK` reason outside `0x01..0x05` | `0x04` invalid value |
+
+A `LOG_CHUNK` with no data bytes is valid when `offset <= total_len`; it reports an empty log
+(`total_len = 0`). Senders apply the same checks before encoding.
+
 ## Reliability rules (draft)
 
 - Every command and every `LOG_CHUNK` must be acknowledged. Telemetry is fire-and-forget.
@@ -61,7 +103,8 @@ NACK reasons: `0x01` bad CRC, `0x02` unknown type, `0x03` bad length, `0x04` inv
   **same** `SEQ`. After `N` retries the transfer fails and the state machine reports it.
 - Receiver remembers the last accepted `SEQ` per direction: a duplicate is ACKed again but not
   re-applied (idempotent).
-- The streaming parser resynchronizes by scanning for the next `SOF` after any invalid frame.
+- The streaming parser resynchronizes by scanning for the next `SOF` after any invalid frame
+  (see "Streaming parser and resynchronization").
 
 ## Human-readable form
 
