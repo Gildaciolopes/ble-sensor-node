@@ -65,14 +65,14 @@ flowchart LR
 ## Build and test
 
 Requirements: CMake ≥ 3.20, a C++17 compiler, [uv](https://docs.astral.sh/uv/) (pinned
-clang-format), Python 3 (for PlatformIO).
+clang-format); PlatformIO is fetched through uv when not installed.
 
 ```bash
 make build      # configure + build the C++ core
 make test       # run the GoogleTest suite
 make test-linux # same suite on Ubuntu 24.04 + GCC in Docker Compose
 make lint       # clang-format check
-make firmware   # build the ESP32 firmware (installs PlatformIO through pip if missing)
+make firmware   # build the ESP32 firmware (uses an installed `pio`, otherwise runs PlatformIO through uv)
 ```
 
 ## Repository layout
