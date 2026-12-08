@@ -27,10 +27,10 @@
 
 ## Phase 3: User Story 2 — fault-injection link (P1)
 
-- [ ] T006 [P] [US2] Write `core/tests/fault_link_test.cpp`: each fault alone at 1,000,000 ppm
+- [x] T006 [P] [US2] Write `core/tests/fault_link_test.cpp`: each fault alone at 1,000,000 ppm
   (drop all, duplicate twice, one bit flipped, reorder overtakes), delay respected, counters,
   same seed → identical delivery log
-- [ ] T007 [P] [US2] Implement `core/tests/support/fault_link.hpp` (`FakeClock`, `FaultyLink`)
+- [x] T007 [P] [US2] Implement `core/tests/support/fault_link.hpp` (`FakeClock`, `FaultyLink`)
 
 ## Phase 4: User Story 3 — 4 KB over a lossy link (P1)
 

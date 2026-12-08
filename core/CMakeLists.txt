@@ -26,7 +26,9 @@ if(BSN_BUILD_TESTS)
     tests/messages_test.cpp
     tests/parser_test.cpp
     tests/fuzz_test.cpp
+    tests/fault_link_test.cpp
   )
+  target_include_directories(bsn_core_tests PRIVATE tests)
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(bsn_core_tests)
