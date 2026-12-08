@@ -1,0 +1,4 @@
+module BSNCore {
+  header "bsn/c_api.h"
+  export *
+}

@@ -85,7 +85,7 @@ make firmware   # build the ESP32 firmware (uses an installed `pio`, otherwise r
 ```
 core/        portable C++17 protocol + state machines, GoogleTest suite
 firmware/    ESP32 (PlatformIO); Wokwi diagram for simulation
-sim-macos/   macOS app acting as the BLE device (planned)
+sim-macos/   macOS app acting as the BLE device (CoreBluetooth peripheral, XcodeGen)
 ios-app/     iOS central app in Swift (planned)
 tools/cli/   bsn-decode: hex dump → one line per frame (Linux and macOS)
 docs/        protocol, state machines, architecture, feasibility notes

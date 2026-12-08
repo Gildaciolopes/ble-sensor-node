@@ -112,7 +112,7 @@ struct Rig {
 };
 
 TEST(CApi, VersionCrcAndDefaults) {
-  EXPECT_STREQ(bsn_version(), "0.4.0");
+  EXPECT_STREQ(bsn_version(), "0.5.0");
   const std::uint8_t msg[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
   EXPECT_EQ(bsn_crc16(msg, sizeof msg), 0x29B1U);
   EXPECT_EQ(bsn_crc16(nullptr, 0), 0xFFFFU);
@@ -307,3 +307,144 @@ TEST(CApi, FormatFrameMatchesCliLine) {
 }
 
 }  // namespace
+
+namespace {
+
+int bit_diff(const Packet& a, const Packet& b) {
+  if (a.size() != b.size()) return -1;
+  int n = 0;
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    unsigned x = static_cast<unsigned>(a[i] ^ b[i]);
+    while (x != 0U) {
+      n += static_cast<int>(x & 1U);
+      x >>= 1U;
+    }
+  }
+  return n;
+}
+
+bsn_fault_stats fault_stats(const bsn_device* d) {
+  bsn_fault_stats s{};
+  EXPECT_EQ(bsn_device_get_fault_stats(d, &s), BSN_OK);
+  return s;
+}
+
+}  // namespace
+
+TEST(CApiFaults, OutgoingDropWritesNothing) {
+  Rig r;
+  const bsn_faults f = {1'000'000, 0, 0, 1};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_device_send_status(r.dev), BSN_OK);
+  r.run(2'000);
+  EXPECT_TRUE(r.to_client.empty());
+  EXPECT_EQ(r.telemetry_count, 0);
+  EXPECT_GT(fault_stats(r.dev).out_dropped, 0U);
+  EXPECT_EQ(fault_stats(r.dev).out_corrupted, 0U);
+}
+
+TEST(CApiFaults, OutgoingCorruptFlipsExactlyOneBit) {
+  Rig clean;
+  Rig bad;
+  const bsn_faults f = {0, 1'000'000, 0, 9};
+  ASSERT_EQ(bsn_device_set_faults(bad.dev, &f), BSN_OK);
+  bsn_device_send_status(clean.dev);
+  bsn_device_send_status(bad.dev);
+  ASSERT_EQ(clean.to_client.size(), 1U);
+  ASSERT_EQ(bad.to_client.size(), 1U);
+  EXPECT_EQ(bit_diff(clean.to_client[0], bad.to_client[0]), 1);
+  EXPECT_EQ(fault_stats(bad.dev).out_corrupted, 1U);
+}
+
+TEST(CApiFaults, OutgoingDuplicateWritesTwoIdenticalPackets) {
+  Rig r;
+  const bsn_faults f = {0, 0, 1'000'000, 5};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  bsn_device_send_status(r.dev);
+  ASSERT_EQ(r.to_client.size(), 2U);
+  EXPECT_EQ(r.to_client[0], r.to_client[1]);
+  EXPECT_EQ(fault_stats(r.dev).out_duplicated, 1U);
+}
+
+TEST(CApiFaults, IncomingDropDoesNotApplyCommand) {
+  Rig r;
+  const bsn_faults f = {1'000'000, 0, 0, 3};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.deliver();
+  EXPECT_EQ(r.state().threshold_ppm, 300U);
+  EXPECT_EQ(r.state().frames_received, 0U);
+  EXPECT_EQ(fault_stats(r.dev).in_dropped, 1U);
+  EXPECT_EQ(fault_stats(r.dev).out_dropped, 0U);
+}
+
+TEST(CApiFaults, IncomingCorruptIsRejectedByCrc) {
+  Rig r;
+  const bsn_faults f = {0, 1'000'000, 0, 3};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.deliver();
+  EXPECT_EQ(r.state().threshold_ppm, 300U);
+  EXPECT_EQ(fault_stats(r.dev).in_corrupted, 1U);
+}
+
+TEST(CApiFaults, IncomingDuplicateIsAppliedOnce) {
+  Rig r;
+  const bsn_faults f = {0, 0, 1'000'000, 3};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(5);
+  EXPECT_EQ(r.state().threshold_ppm, 400U);
+  EXPECT_EQ(fault_stats(r.dev).in_duplicated, 1U);
+}
+
+TEST(CApiFaults, RecoversWhenFaultsAreCleared) {
+  Rig r;
+  const bsn_faults f = {1'000'000, 0, 0, 3};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(150);
+  EXPECT_EQ(r.state().threshold_ppm, 300U);
+  ASSERT_EQ(bsn_device_set_faults(r.dev, nullptr), BSN_OK);
+  EXPECT_EQ(fault_stats(r.dev).in_dropped, 0U);  // stats restart with the new settings
+  r.run(1'500);
+  EXPECT_EQ(r.state().threshold_ppm, 400U);
+}
+
+TEST(CApiFaults, InvalidPpmAndNullArguments) {
+  Rig r;
+  bsn_faults f = {1'000'001, 0, 0, 1};
+  EXPECT_EQ(bsn_device_set_faults(r.dev, &f), BSN_ERR_INVALID);
+  f = {0, 1'000'001, 0, 1};
+  EXPECT_EQ(bsn_device_set_faults(r.dev, &f), BSN_ERR_INVALID);
+  f = {0, 0, 1'000'001, 1};
+  EXPECT_EQ(bsn_device_set_faults(r.dev, &f), BSN_ERR_INVALID);
+  f = {1'000'000, 1'000'000, 1'000'000, 1};
+  EXPECT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  EXPECT_EQ(bsn_device_set_faults(nullptr, &f), BSN_ERR_NULL);
+  bsn_fault_stats s{};
+  EXPECT_EQ(bsn_device_get_fault_stats(nullptr, &s), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_get_fault_stats(r.dev, nullptr), BSN_ERR_NULL);
+}
+
+TEST(CApiFaults, StateCountersMove) {
+  Rig r;
+  EXPECT_EQ(r.state().frames_sent, 0U);
+  EXPECT_EQ(r.state().frames_received, 0U);
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(5);
+  EXPECT_GE(r.state().frames_received, 1U);
+  // Device LOG_CHUNK frames are reliable: sent counts them, and losing them forces resends.
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(2);
+  EXPECT_GE(r.state().frames_sent, 1U);
+  EXPECT_EQ(r.state().retransmissions, 0U);
+  r.run(200);
+  // Second transfer: lose everything the device sends right after the request arrived.
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.deliver();
+  const bsn_faults f = {1'000'000, 0, 0, 1};
+  ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
+  r.run(1'000);
+  EXPECT_GE(r.state().retransmissions, 1U);
+}

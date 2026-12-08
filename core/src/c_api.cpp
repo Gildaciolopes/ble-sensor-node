@@ -12,6 +12,7 @@
 #include "bsn/device.hpp"
 #include "bsn/endpoint.hpp"
 #include "bsn/event_log.hpp"
+#include "bsn/fault_injector.hpp"
 #include "bsn/format.hpp"
 #include "bsn/frame.hpp"
 #include "bsn/log_transfer.hpp"
@@ -44,13 +45,41 @@ class CbClock final : public bsn::Clock {
   void* ctx_;
 };
 
+// Applies the outgoing faults to each packet before the user's write callback.
+class FaultingTransport final : public bsn::Transport {
+ public:
+  FaultingTransport(bsn_write_fn fn, void* ctx) noexcept : inner_(fn, ctx) {}
+  bool write(const std::uint8_t* data, std::size_t len) noexcept override {
+    const bsn::FaultDecision d = faults.decide(len);
+    if (d.drop) return true;  // lost on the air: the sender does not know
+    const std::uint8_t* out = data;
+    if (d.corrupt && len <= copy_.size()) {
+      for (std::size_t i = 0; i < len; ++i) copy_[i] = data[i];
+      copy_[d.bit_index / 8U] ^= static_cast<std::uint8_t>(1U << (d.bit_index % 8U));
+      out = copy_.data();
+    }
+    const bool ok = inner_.write(out, len);
+    if (d.duplicate) inner_.write(out, len);
+    return ok;
+  }
+  bsn::FaultInjector faults;
+
+ private:
+  CbTransport inner_;
+  std::array<std::uint8_t, bsn::kMaxFrameSize> copy_{};
+};
+
+constexpr std::uint64_t kIncomingSeedMask = 0xA5A5A5A55A5A5A5AULL;
+
 }  // namespace
 
 struct bsn_device {
   bsn_device(const bsn::DeviceConfig& cfg, bsn_write_fn write, bsn_now_fn now, void* ctx) noexcept
       : transport(write, ctx), clock(now, ctx), node(transport, clock, cfg) {}
   // Declaration order: the node refers to the adapters.
-  CbTransport transport;
+  FaultingTransport transport;
+  bsn::FaultInjector incoming;
+  std::array<std::uint8_t, bsn::kMaxFrameSize> in_copy{};
   CbClock clock;
   bsn::DeviceNode node;
 };
@@ -148,7 +177,7 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
 
 extern "C" {
 
-const char* bsn_version(void) { return "0.4.0"; }
+const char* bsn_version(void) { return "0.5.0"; }
 
 uint16_t bsn_crc16(const uint8_t* data, size_t len) {
   if (data == nullptr) return bsn::kCrc16Init;
@@ -197,7 +226,17 @@ void bsn_device_destroy(bsn_device* d) { delete d; }
 
 bsn_status bsn_device_on_bytes(bsn_device* d, const uint8_t* data, size_t len) {
   if (d == nullptr || (data == nullptr && len > 0)) return BSN_ERR_NULL;
-  if (len > 0) d->node.on_bytes(data, len);
+  if (len == 0) return BSN_OK;
+  const bsn::FaultDecision f = d->incoming.decide(len);
+  if (f.drop) return BSN_OK;
+  const std::uint8_t* in = data;
+  if (f.corrupt && len <= d->in_copy.size()) {
+    for (std::size_t i = 0; i < len; ++i) d->in_copy[i] = data[i];
+    d->in_copy[f.bit_index / 8U] ^= static_cast<std::uint8_t>(1U << (f.bit_index % 8U));
+    in = d->in_copy.data();
+  }
+  d->node.on_bytes(in, len);
+  if (f.duplicate) d->node.on_bytes(in, len);
   return BSN_OK;
 }
 
@@ -244,6 +283,37 @@ bsn_status bsn_device_get_state(const bsn_device* d, bsn_device_state* out) {
   out->rejected_commands = s.rejected_commands();
   out->rejected_get_log = d->node.rejected_get_log();
   out->log_transfer_active = d->node.log_sender().active();
+  const bsn::Endpoint& ep = d->node.endpoint();
+  out->frames_sent = ep.sender().stats().sent;
+  out->retransmissions = ep.sender().stats().retransmissions;
+  out->frames_received = ep.parser_stats().frames;
+  return BSN_OK;
+}
+
+bsn_status bsn_device_set_faults(bsn_device* d, const bsn_faults* faults) {
+  if (d == nullptr) return BSN_ERR_NULL;
+  bsn_faults f{};
+  if (faults != nullptr) f = *faults;
+  if (f.drop_ppm > bsn::FaultInjector::kPpmScale || f.corrupt_ppm > bsn::FaultInjector::kPpmScale ||
+      f.duplicate_ppm > bsn::FaultInjector::kPpmScale) {
+    return BSN_ERR_INVALID;
+  }
+  const bsn::FaultSettings s{f.drop_ppm, f.corrupt_ppm, f.duplicate_ppm};
+  d->transport.faults.configure(s, f.seed);
+  d->incoming.configure(s, f.seed ^ kIncomingSeedMask);
+  return BSN_OK;
+}
+
+bsn_status bsn_device_get_fault_stats(const bsn_device* d, bsn_fault_stats* out) {
+  if (d == nullptr || out == nullptr) return BSN_ERR_NULL;
+  const bsn::FaultStats& o = d->transport.faults.stats();
+  const bsn::FaultStats& i = d->incoming.stats();
+  out->out_dropped = o.dropped;
+  out->out_corrupted = o.corrupted;
+  out->out_duplicated = o.duplicated;
+  out->in_dropped = i.dropped;
+  out->in_corrupted = i.corrupted;
+  out->in_duplicated = i.duplicated;
   return BSN_OK;
 }
 

@@ -23,6 +23,16 @@ in `create` with non-throwing `new`; nothing allocates afterwards, every call is
 returns a status code, and no exception can cross the boundary. A plain C test compiles the
 header as C99.
 
+### Swift package and the macOS simulator
+
+A root `Package.swift` builds the same C++ sources as the CMake build into `BSNCore`, whose module
+map exposes only `c_api.h` to Swift. `BSNKit` is plain Swift with no CoreBluetooth: GATT UUIDs,
+frame → characteristic routing, a bounded notification queue, and `DeviceSimulator` (a wrapper
+over the device handle with a frame log). It is unit-tested with `swift test` in CI.
+`sim-macos/` is an XcodeGen app whose `PeripheralController` only moves bytes and events between
+`CBPeripheralManager` and `DeviceSimulator`. Fault injection (drop / corrupt / duplicate, seeded)
+runs inside the core device handle, so the UI toggles are just settings.
+
 ## Decisions
 
 | # | Decision | Why |

@@ -89,7 +89,7 @@ int main(void) {
   if (bsn_device_get_state(dev, &st) != BSN_OK) return fail("get_state");
   if (st.threshold_ppm != 400) return fail("threshold not applied");
   if (r.outcomes != 1 || r.delivered != 1) return fail("outcome");
-  if (strcmp(bsn_version(), "0.4.0") != 0) return fail("version");
+  if (strcmp(bsn_version(), "0.5.0") != 0) return fail("version");
   if (bsn_crc16(NULL, 0) != 0xFFFF) return fail("crc16");
   if (bsn_client_poll(NULL) != BSN_ERR_NULL) return fail("null client");
 
