@@ -11,19 +11,19 @@
 
 ## Phase 2: User Story 1 — reliable delivery (P1)
 
-- [ ] T002 [US1] Write `core/tests/reliable_test.cpp` (sender alone, recording fake transport +
+- [x] T002 [US1] Write `core/tests/reliable_test.cpp` (sender alone, recording fake transport +
   fake clock): send → ACK → Delivered once; Busy while in flight; NotReliable for TELEMETRY;
   timeout → identical bytes resent; deadline exactly at `now` fires; NACK → immediate resend;
   N retries → Failed exactly once, back to Idle; link_lost → Failed; stale/foreign ACK ignored;
   SEQ wraps 255 → 0; reset → SEQ 0; wrap-safe clock near `0xFFFFFFFF`; stats
-- [ ] T003 [US1] Implement `core/include/bsn/reliable.hpp` + `core/src/reliable.cpp`
-- [ ] T004 [US1] Write `core/tests/endpoint_test.cpp` (two endpoints, scripted in-test link that
+- [x] T003 [US1] Implement `core/include/bsn/reliable.hpp` + `core/src/reliable.cpp`
+- [x] T004 [US1] Write `core/tests/endpoint_test.cpp` (two endpoints, scripted in-test link that
   can drop/duplicate specific packets): command applied once + Delivered; lost frame → resent;
   lost ACK → duplicate ACKed, not re-applied; late duplicate after next frame → ACKed, not
   applied; invalid payload (e.g. `CMD_FAN on=2` injected as raw bytes) → NACK `0x04`, not
   applied; unknown type → NACK `0x02`; TELEMETRY delivered without ACK; ACK/NACK frames echo
   SEQ; both directions in flight at once; reset clears duplicate state and aborts in-flight
-- [ ] T005 [US1] Implement `core/include/bsn/endpoint.hpp` + `core/src/endpoint.cpp`
+- [x] T005 [US1] Implement `core/include/bsn/endpoint.hpp` + `core/src/endpoint.cpp`
 
 ## Phase 3: User Story 2 — fault-injection link (P1)
 

@@ -3,6 +3,8 @@ add_library(bsn_core
   src/frame.cpp
   src/messages.cpp
   src/parser.cpp
+  src/reliable.cpp
+  src/endpoint.cpp
 )
 target_include_directories(bsn_core PUBLIC include)
 target_compile_features(bsn_core PUBLIC cxx_std_17)
@@ -27,6 +29,8 @@ if(BSN_BUILD_TESTS)
     tests/parser_test.cpp
     tests/fuzz_test.cpp
     tests/fault_link_test.cpp
+    tests/reliable_test.cpp
+    tests/endpoint_test.cpp
   )
   target_include_directories(bsn_core_tests PRIVATE tests)
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
