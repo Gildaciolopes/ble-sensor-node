@@ -1,5 +1,6 @@
 add_library(bsn_core
   src/crc16.cpp
+  src/frame.cpp
 )
 target_include_directories(bsn_core PUBLIC include)
 target_compile_features(bsn_core PUBLIC cxx_std_17)
@@ -19,6 +20,7 @@ if(BSN_BUILD_TESTS)
 
   add_executable(bsn_core_tests
     tests/crc16_test.cpp
+    tests/frame_test.cpp
   )
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
   include(GoogleTest)

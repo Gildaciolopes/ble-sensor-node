@@ -12,21 +12,21 @@ implementation and must fail first.
 - [ ] T001 Add `src/frame.cpp`, `src/parser.cpp`, `src/messages.cpp` to `bsn_core` and
   `tests/frame_test.cpp`, `tests/parser_test.cpp`, `tests/messages_test.cpp`,
   `tests/fuzz_test.cpp` to `bsn_core_tests` in `core/CMakeLists.txt`
-- [ ] T002 Create `core/tests/test_util.hpp`: SplitMix64 PRNG, `hex()` parser for vector strings
+- [x] T002 Create `core/tests/test_util.hpp`: SplitMix64 PRNG, `hex()` parser for vector strings
   (`"A5 01 ..."` → `std::vector<uint8_t>`), `CollectingSink` storing copies of delivered frames
 
 ## Phase 2: Foundational
 
-- [ ] T003 Create `core/include/bsn/protocol.hpp` (constants, `MsgType`, `NackReason`,
+- [x] T003 Create `core/include/bsn/protocol.hpp` (constants, `MsgType`, `NackReason`,
   `SensorState`, `is_known_type`) per contracts/core-api.md
 
 ## Phase 3: User Story 1 — encode/decode a single frame (P1) MVP
 
-- [ ] T004 [US1] Write `core/tests/frame_test.cpp`: raw-payload vectors from
+- [x] T004 [US1] Write `core/tests/frame_test.cpp`: raw-payload vectors from
   contracts/test-vectors.md, empty payload, `SEQ=255`, max payload 506 ok / 507
   `PayloadTooLarge`, `BufferTooSmall` writes nothing (canary bytes), decode errors `Incomplete`,
   `BadSof`, `BadVersion`, `BadLength`, `BadCrc` (incl. corrupted CRC bytes), `TrailingBytes`
-- [ ] T005 [US1] Implement `core/include/bsn/frame.hpp` + `core/src/frame.cpp`
+- [x] T005 [US1] Implement `core/include/bsn/frame.hpp` + `core/src/frame.cpp`
 
 ## Phase 4: User Story 2 — streaming parser with resync (P1)
 
