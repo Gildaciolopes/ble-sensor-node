@@ -1,0 +1,295 @@
+// C API: device <-> client over callbacks, busy handling and NULL safety (spec 004 US2).
+#include "bsn/c_api.h"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+namespace {
+
+using Packet = std::vector<std::uint8_t>;
+
+struct Rig {
+  std::uint32_t now = 0;
+  std::vector<Packet> to_client;  // device -> client
+  std::vector<Packet> to_device;  // client -> device
+  bsn_device* dev = nullptr;
+  bsn_client* cli = nullptr;
+
+  // client-side observations
+  int telemetry_count = 0;
+  std::uint8_t last_state = 0;
+  std::uint16_t last_ppm = 0;
+  int status_count = 0;
+  std::uint16_t status_threshold = 0;
+  std::vector<std::pair<std::uint8_t, bool>> outcomes;
+  int log_count = 0;
+  bsn_log_result log_result = BSN_LOG_FAILED;
+  Packet log_bytes;
+
+  static bool dev_write(void* c, const std::uint8_t* d, std::size_t n) {
+    static_cast<Rig*>(c)->to_client.emplace_back(d, d + n);
+    return true;
+  }
+  static bool cli_write(void* c, const std::uint8_t* d, std::size_t n) {
+    static_cast<Rig*>(c)->to_device.emplace_back(d, d + n);
+    return true;
+  }
+  static std::uint32_t clock_now(void* c) { return static_cast<Rig*>(c)->now; }
+  static void on_telemetry(void* c, std::uint8_t, std::uint16_t ppm, std::uint8_t state, std::uint32_t) {
+    Rig* r = static_cast<Rig*>(c);
+    ++r->telemetry_count;
+    r->last_ppm = ppm;
+    r->last_state = state;
+  }
+  static void on_status(void* c, std::uint16_t, std::uint16_t threshold, bool) {
+    Rig* r = static_cast<Rig*>(c);
+    ++r->status_count;
+    r->status_threshold = threshold;
+  }
+  static void on_outcome(void* c, std::uint8_t seq, bool delivered) {
+    static_cast<Rig*>(c)->outcomes.emplace_back(seq, delivered);
+  }
+  static void on_log(void* c, bsn_log_result res, const std::uint8_t* d, std::size_t n) {
+    Rig* r = static_cast<Rig*>(c);
+    ++r->log_count;
+    r->log_result = res;
+    r->log_bytes.assign(d, d + n);
+  }
+
+  Rig() {
+    bsn_device_config cfg;
+    bsn_device_config_default(&cfg);
+    cfg.warmup_ms = 1'000;
+    cfg.auto_vent_ms = 60'000;
+    cfg.cooldown_ms = 3'000;
+    cfg.timeout_ms = 100;
+    cfg.max_retries = 12;
+    dev = bsn_device_create(&cfg, dev_write, clock_now, this);
+    bsn_client_callbacks cb{};
+    cb.ctx = this;
+    cb.write = cli_write;
+    cb.now = clock_now;
+    cb.on_telemetry = on_telemetry;
+    cb.on_status = on_status;
+    cb.on_command_outcome = on_outcome;
+    cb.on_log = on_log;
+    cli = bsn_client_create(&cb, 100, 12);
+  }
+  ~Rig() {
+    bsn_client_destroy(cli);
+    bsn_device_destroy(dev);
+  }
+  Rig(const Rig&) = delete;
+  Rig& operator=(const Rig&) = delete;
+
+  void deliver() {
+    while (!to_client.empty() || !to_device.empty()) {
+      std::vector<Packet> a;
+      a.swap(to_device);
+      for (const Packet& p : a) EXPECT_EQ(bsn_device_on_bytes(dev, p.data(), p.size()), BSN_OK);
+      std::vector<Packet> b;
+      b.swap(to_client);
+      for (const Packet& p : b) EXPECT_EQ(bsn_client_on_bytes(cli, p.data(), p.size()), BSN_OK);
+    }
+  }
+  void run(std::uint32_t ms) {
+    for (std::uint32_t i = 0; i < ms; ++i) {
+      ++now;
+      bsn_device_poll(dev);
+      bsn_client_poll(cli);
+      deliver();
+    }
+  }
+  bsn_device_state state() const {
+    bsn_device_state s{};
+    EXPECT_EQ(bsn_device_get_state(dev, &s), BSN_OK);
+    return s;
+  }
+};
+
+TEST(CApi, VersionCrcAndDefaults) {
+  EXPECT_STREQ(bsn_version(), "0.4.0");
+  const std::uint8_t msg[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+  EXPECT_EQ(bsn_crc16(msg, sizeof msg), 0x29B1U);
+  EXPECT_EQ(bsn_crc16(nullptr, 0), 0xFFFFU);
+  bsn_device_config cfg{};
+  bsn_device_config_default(&cfg);
+  EXPECT_EQ(cfg.threshold_ppm, 300U);
+  EXPECT_EQ(cfg.hysteresis_ppm, 50U);
+  EXPECT_EQ(cfg.warmup_ms, 10'000U);
+  EXPECT_EQ(cfg.telemetry_ms, 1'000U);
+  EXPECT_EQ(cfg.timeout_ms, 500U);
+  EXPECT_EQ(cfg.max_retries, 5U);
+  EXPECT_EQ(cfg.fw_version, 1U);
+}
+
+TEST(CApi, SetThresholdIsDeliveredAndApplied) {
+  Rig r;
+  ASSERT_NE(r.dev, nullptr);
+  ASSERT_NE(r.cli, nullptr);
+  std::uint8_t seq = 99;
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, &seq), BSN_OK);
+  EXPECT_EQ(seq, 0U);
+  r.deliver();
+  r.run(5);
+  ASSERT_EQ(r.outcomes.size(), 1U);
+  EXPECT_EQ(r.outcomes[0].first, seq);
+  EXPECT_TRUE(r.outcomes[0].second);
+  EXPECT_EQ(r.state().threshold_ppm, 400U);
+}
+
+TEST(CApi, StatusReachesClient) {
+  Rig r;
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(5);
+  EXPECT_EQ(bsn_device_send_status(r.dev), BSN_OK);
+  r.deliver();
+  EXPECT_EQ(r.status_count, 1);
+  EXPECT_EQ(r.status_threshold, 400U);
+}
+
+TEST(CApi, AlarmShowsInTelemetry) {
+  Rig r;
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(1'100);  // past warm-up
+  EXPECT_EQ(bsn_device_set_reading(r.dev, 500), BSN_OK);
+  r.run(1'100);
+  EXPECT_GT(r.telemetry_count, 0);
+  EXPECT_EQ(r.last_ppm, 500U);
+  EXPECT_EQ(r.last_state, 2U);  // ALARM
+  const bsn_device_state s = r.state();
+  EXPECT_EQ(s.state, 2U);
+  EXPECT_TRUE(s.buzzer_on);
+  EXPECT_EQ(s.ppm, 500U);
+}
+
+TEST(CApi, LogTransferCompletesAndRepeats) {
+  Rig r;
+  r.run(1'100);
+  EXPECT_EQ(bsn_device_set_reading(r.dev, 500), BSN_OK);
+  r.run(50);
+  const std::uint32_t records = r.state().log_records;
+  ASSERT_GE(records, 2U);
+
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(200);
+  ASSERT_EQ(r.log_count, 1);
+  EXPECT_EQ(r.log_result, BSN_LOG_COMPLETE);
+  EXPECT_EQ(r.log_bytes.size(), static_cast<std::size_t>(records) * 8U);
+  const Packet first = r.log_bytes;
+  EXPECT_FALSE(r.state().log_transfer_active);
+
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(200);
+  ASSERT_EQ(r.log_count, 2);
+  EXPECT_EQ(r.log_result, BSN_LOG_COMPLETE);
+  EXPECT_EQ(r.log_bytes, first);
+}
+
+TEST(CApi, BusyWhileCommandInFlightOrLogInProgress) {
+  Rig r;
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  EXPECT_EQ(bsn_client_set_fan(r.cli, true, nullptr), BSN_ERR_BUSY);
+  EXPECT_EQ(bsn_client_silence_alarm(r.cli, nullptr), BSN_ERR_BUSY);
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_ERR_BUSY);
+  r.run(5);
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_ERR_BUSY);
+  r.run(200);
+  EXPECT_EQ(r.log_count, 1);
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+}
+
+TEST(CApi, LinkLostDuringLogReportsFailedOnce) {
+  Rig r;
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  EXPECT_EQ(bsn_client_link_lost(r.cli), BSN_OK);
+  EXPECT_EQ(bsn_client_reset(r.cli), BSN_OK);
+  EXPECT_EQ(r.log_count, 1);
+  EXPECT_EQ(r.log_result, BSN_LOG_FAILED);
+  EXPECT_TRUE(r.log_bytes.empty());
+}
+
+TEST(CApi, InvalidThresholdIsRejectedByDevice) {
+  Rig r;
+  EXPECT_EQ(bsn_client_set_threshold(r.cli, 10, nullptr), BSN_OK);  // <= hysteresis
+  r.run(5);
+  EXPECT_EQ(r.state().threshold_ppm, 300U);
+  EXPECT_EQ(r.state().rejected_commands, 1U);
+}
+
+TEST(CApi, NullArgumentsAreRejectedWithoutCrash) {
+  bsn_device_destroy(nullptr);
+  bsn_client_destroy(nullptr);
+  bsn_device_config_default(nullptr);
+
+  Rig r;
+  const std::uint8_t b[1] = {0};
+  bsn_device_state ds{};
+  EXPECT_EQ(bsn_device_on_bytes(nullptr, b, 1), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_on_bytes(r.dev, nullptr, 1), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_on_bytes(r.dev, nullptr, 0), BSN_OK);
+  EXPECT_EQ(bsn_device_set_reading(nullptr, 1), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_poll(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_set_att_mtu(nullptr, 23), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_on_disconnect(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_send_status(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_get_state(nullptr, &ds), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_device_get_state(r.dev, nullptr), BSN_ERR_NULL);
+
+  EXPECT_EQ(bsn_client_on_bytes(nullptr, b, 1), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_on_bytes(r.cli, nullptr, 1), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_on_bytes(r.cli, nullptr, 0), BSN_OK);
+  EXPECT_EQ(bsn_client_poll(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_reset(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_link_lost(nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_set_threshold(nullptr, 400, nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_set_fan(nullptr, true, nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_silence_alarm(nullptr, nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_client_request_log(nullptr, nullptr), BSN_ERR_NULL);
+}
+
+TEST(CApi, CreateWithMissingCallbacksReturnsNull) {
+  EXPECT_EQ(bsn_client_create(nullptr, 100, 3), nullptr);
+  bsn_client_callbacks cb{};
+  EXPECT_EQ(bsn_client_create(&cb, 100, 3), nullptr);
+  cb.write = Rig::cli_write;
+  EXPECT_EQ(bsn_client_create(&cb, 100, 3), nullptr);  // now missing
+  EXPECT_EQ(bsn_device_create(nullptr, nullptr, nullptr, nullptr), nullptr);
+  EXPECT_EQ(bsn_device_create(nullptr, Rig::dev_write, nullptr, nullptr), nullptr);
+  EXPECT_EQ(bsn_device_create(nullptr, nullptr, Rig::clock_now, nullptr), nullptr);
+}
+
+TEST(CApi, ClientWithoutEventCallbacksWorks) {
+  Rig r;
+  bsn_client_callbacks cb{};
+  cb.ctx = &r;
+  cb.write = Rig::cli_write;
+  cb.now = Rig::clock_now;
+  bsn_client* c = bsn_client_create(&cb, 100, 3);
+  ASSERT_NE(c, nullptr);
+  const std::uint8_t junk[] = {0xA5, 1, 2, 3};
+  EXPECT_EQ(bsn_client_on_bytes(c, junk, sizeof junk), BSN_OK);
+  EXPECT_EQ(bsn_client_request_log(c, nullptr), BSN_OK);
+  EXPECT_EQ(bsn_client_link_lost(c), BSN_OK);
+  bsn_client_destroy(c);
+}
+
+TEST(CApi, DeviceDefaultConfigAndDisconnect) {
+  Rig r;
+  bsn_device* d = bsn_device_create(nullptr, Rig::dev_write, Rig::clock_now, &r);
+  ASSERT_NE(d, nullptr);
+  bsn_device_state s{};
+  EXPECT_EQ(bsn_device_get_state(d, &s), BSN_OK);
+  EXPECT_EQ(s.state, 0U);
+  EXPECT_EQ(s.threshold_ppm, 300U);
+  EXPECT_EQ(bsn_device_set_att_mtu(d, 23), BSN_OK);
+  EXPECT_EQ(bsn_device_on_disconnect(d), BSN_OK);
+  bsn_device_destroy(d);
+}
+
+}  // namespace

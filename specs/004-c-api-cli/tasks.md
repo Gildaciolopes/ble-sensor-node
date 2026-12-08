@@ -17,7 +17,7 @@
 
 ## Phase 2: User Stories 2–3 — C API (P1)
 
-- [ ] T005 [P] [US2] `core/include/bsn/c_api.h` + `core/src/c_api.cpp` per contract;
+- [x] T005 [P] [US2] `core/include/bsn/c_api.h` + `core/src/c_api.cpp` per contract;
   `core/tests/c_api_test.cpp` (device ↔ client over callbacks: threshold, alarm telemetry, log
   transfer bytes equal, NULL arguments for every function, busy); `core/tests/c_api_c_test.c`
   compiled as C (`project(... LANGUAGES C CXX)`), registered as its own CTest executable
