@@ -34,12 +34,12 @@
 
 ## Phase 4: User Story 3 — 4 KB over a lossy link (P1)
 
-- [ ] T008 [US3] Write `core/tests/transfer_test.cpp`: 4,096 bytes as 32 `LOG_CHUNK`s of 128 bytes,
+- [x] T008 [US3] Write `core/tests/transfer_test.cpp`: 4,096 bytes as 32 `LOG_CHUNK`s of 128 bytes,
   30% drop both directions, `max_retries` 12, 1 ms simulated steps; reassembled bytes equal,
   every chunk applied once, retransmissions printed (`RecordProperty` + stdout) and asserted;
   second scenario with drop 10% + duplicate 10% + reorder 10% + corrupt 5%; SEQ wrap scenario
   (> 256 frames)
-- [ ] T009 Update `docs/protocol.md` (reliability rules: reliable types, unreliable SEQ, duplicate
+- [x] T009 Update `docs/protocol.md` (reliability rules: reliable types, unreliable SEQ, duplicate
   rule, NACK handling, defaults, reset) and `docs/state-machines.md` (sender diagram notes)
 - [ ] T010 README: tick "Reliable transfer" and "Fault-injection link + tests" with the measured
   retransmission count (after CI is green)

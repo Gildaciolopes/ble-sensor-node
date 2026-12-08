@@ -61,3 +61,8 @@ stateDiagram-v2
     WAIT_ACK --> FAILED: link lost
     FAILED --> IDLE: reported to caller
 ```
+
+`RETRY` and `FAILED` are transient: the sender resends (or reports failure) in the same call.
+A `NACK` for the in-flight `SEQ` is handled like a timeout. `ACK`/`NACK` for any other `SEQ` keep
+the state unchanged. A reset aborts `WAIT_ACK` through `FAILED` and restarts `SEQ` at 0.
+

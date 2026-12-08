@@ -53,8 +53,10 @@ flowchart LR
 - [x] CRC-16/CCITT-FALSE with reference test vectors
 - [x] Draft protocol and state machine specs ([docs/protocol.md](docs/protocol.md), [docs/state-machines.md](docs/state-machines.md))
 - [x] Frame encoder/decoder with a streaming parser (resyncs after garbage and corrupted bytes)
-- [ ] Reliable transfer: sequence numbers, ACK/NACK, timeout + retransmit, duplicate detection
-- [ ] Fault-injection link + tests (drop / duplicate / reorder / corrupt, fixed seeds)
+- [x] Reliable transfer: sequence numbers, ACK/NACK, timeout + retransmit, duplicate detection
+- [x] Fault-injection link + tests (drop / duplicate / reorder / corrupt, fixed seeds): 4 KB
+      arrives intact over a link losing 30% of packets each way, after 42 retransmissions
+      ([details](docs/protocol.md#fault-injection-link-tests))
 - [ ] MTU-aware chunked transfer (device event log → app)
 - [ ] Sensor state machine (`IDLE → MONITORING → ALARM → VENTING → COOLDOWN`)
 - [ ] Linux CLI decoder
