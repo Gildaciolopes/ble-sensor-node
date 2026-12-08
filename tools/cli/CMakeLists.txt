@@ -17,7 +17,7 @@ if(BSN_BUILD_TESTS)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_golden.cmake)
   endfunction()
 
-  foreach(case all_types garbage_and_corruption split_and_comments invalid_payload empty bad_hex)
+  foreach(case all_types garbage_and_corruption split_and_comments invalid_payload empty bad_hex truncated_tail)
     bsn_golden(${case} arg)
     bsn_golden(${case} stdin)
   endforeach()

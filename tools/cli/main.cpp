@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -134,7 +135,16 @@ int main(int argc, char** argv) {
   std::string text;
   if (path == nullptr || std::strcmp(path, "-") == 0) {
     text.assign(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
+    if (std::cin.bad()) {
+      std::cerr << "bsn-decode: error reading stdin\n";
+      return kExitIo;
+    }
   } else {
+    std::error_code ec;
+    if (std::filesystem::is_directory(path, ec)) {
+      std::cerr << "bsn-decode: '" << path << "' is a directory\n";
+      return kExitIo;
+    }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
       std::cerr << "bsn-decode: cannot open '" << path << "'\n";
@@ -163,5 +173,8 @@ int main(int argc, char** argv) {
   const bsn::ParserStats& s = parser.stats();
   std::cerr << "# frames=" << s.frames << " invalid=" << (s.bad_version + s.bad_length + s.bad_crc)
             << " discarded_bytes=" << s.bytes_discarded << '\n';
+  if (parser.pending() > 0) {
+    std::cerr << "# incomplete frame at end of input (" << parser.pending() << " bytes)\n";
+  }
   return std::cout ? kExitOk : kExitIo;
 }

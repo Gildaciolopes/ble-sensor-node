@@ -47,14 +47,15 @@ CMD SET_THRESHOLD seq=12 value=350ppm crc=OK
 A frame with a valid CRC but an invalid payload prints its type, `seq` and
 `payload=INVALID(BAD_LENGTH|INVALID_VALUE)`; an unknown `TYPE` prints
 `UNKNOWN type=0x55 seq=3 len=2 crc=OK`. A truncated frame at the end of the input produces no
-line (the parser is still waiting for its bytes).
+line (the parser is still waiting for its bytes); stderr then adds
+`# incomplete frame at end of input (N bytes)`.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | input was read, even if it held invalid frames (also `--help`) |
-| 1 | I/O error, for example the file does not exist |
+| 1 | I/O error: the file does not exist, is a directory, or cannot be read |
 | 2 | bad hex or bad arguments |
 
 ## Tests
