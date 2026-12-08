@@ -176,13 +176,35 @@ The same transfer also completes under mixed faults (10% drop, 10% duplicate, 10
 
 ## Human-readable form
 
-The CLI prints one line per frame:
+`bsn-decode` (and `bsn::format_frame` in `core/include/bsn/format.hpp`, shared with the C API)
+prints one line per frame, with no trailing spaces. Every line from a valid frame ends in `crc=OK`
+because only frames with a good CRC reach the formatter.
 
-```
-CMD SET_THRESHOLD seq=12 value=350ppm crc=OK
-TELEMETRY seq=40 ppm=180 state=MONITORING uptime=3605s crc=OK
-NACK seq=41 nacked=12 reason=BAD_CRC crc=OK
-```
+| Type | Line |
+|---|---|
+| `TELEMETRY` | `TELEMETRY seq=40 ppm=180 state=MONITORING uptime=3605s crc=OK` |
+| `STATUS` | `STATUS seq=1 fw=1.0 threshold=350ppm fan=ON crc=OK` |
+| `CMD_SET_THRESHOLD` | `CMD SET_THRESHOLD seq=12 value=350ppm crc=OK` |
+| `CMD_FAN` | `CMD FAN seq=13 on=1 crc=OK` |
+| `CMD_SILENCE_ALARM` | `CMD SILENCE_ALARM seq=14 crc=OK` |
+| `CMD_GET_LOG` | `CMD GET_LOG seq=255 crc=OK` |
+| `LOG_CHUNK` | `LOG_CHUNK seq=7 total=10 offset=4 len=4 data=DEADBEEF crc=OK` |
+| `ACK` | `ACK seq=41 acked=12 crc=OK` |
+| `NACK` | `NACK seq=41 nacked=12 reason=BAD_CRC crc=OK` |
+| unknown type | `UNKNOWN type=0x55 seq=3 len=2 crc=OK` |
+| valid CRC, bad payload | `<NAME> seq=N payload=INVALID(BAD_LENGTH\|INVALID_VALUE) crc=OK` |
+| rejected candidate (CLI only) | `INVALID reason=BAD_CRC` / `BAD_VERSION` / `BAD_LENGTH` |
+
+- `fw` is `major.minor` from the high and low byte of `fw_version` (`0x0100` prints `1.0`); `fan`
+  is `ON` or `OFF`.
+- `state` is one of `IDLE MONITORING ALARM VENTING COOLDOWN`; NACK `reason` is one of `BAD_CRC
+  UNKNOWN_TYPE BAD_LENGTH INVALID_VALUE BUSY`.
+- `LOG_CHUNK` `data` is the chunk bytes as uppercase hex without spaces (empty when `len=0`).
+- `<NAME>` in the invalid-payload line is the same prefix as the valid line (`TELEMETRY`,
+  `STATUS`, `CMD SET_THRESHOLD`, `CMD FAN`, `CMD SILENCE_ALARM`, `CMD GET_LOG`, `LOG_CHUNK`,
+  `ACK`, `NACK`), for example `CMD FAN seq=6 payload=INVALID(INVALID_VALUE) crc=OK`.
+- `INVALID reason=...` lines come from the parser's rejection hook (`FrameSink::on_reject`), one
+  per rejected candidate, in stream order. They are printed by the CLI only.
 
 ## BLE mapping
 

@@ -9,6 +9,8 @@ add_library(bsn_core
   src/log_transfer.cpp
   src/sensor.cpp
   src/device.cpp
+  src/c_api.cpp
+  src/format.cpp
 )
 target_include_directories(bsn_core PUBLIC include)
 target_compile_features(bsn_core PUBLIC cxx_std_17)
@@ -40,9 +42,19 @@ if(BSN_BUILD_TESTS)
     tests/log_transfer_test.cpp
     tests/sensor_test.cpp
     tests/device_test.cpp
+    tests/c_api_test.cpp
+    tests/format_test.cpp
   )
   target_include_directories(bsn_core_tests PRIVATE tests)
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(bsn_core_tests)
+
+  add_executable(bsn_c_api_c_test tests/c_api_c_test.c)
+  target_link_libraries(bsn_c_api_c_test PRIVATE bsn_core)
+  set_target_properties(bsn_c_api_c_test PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  target_compile_options(bsn_c_api_c_test PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic -Werror>
+  )
+  add_test(NAME bsn_c_api_c_test COMMAND bsn_c_api_c_test)
 endif()

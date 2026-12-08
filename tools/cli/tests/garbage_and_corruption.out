@@ -1,0 +1,5 @@
+TELEMETRY seq=40 ppm=180 state=MONITORING uptime=3605s crc=OK
+INVALID reason=BAD_CRC
+INVALID reason=BAD_VERSION
+INVALID reason=BAD_LENGTH
+CMD SET_THRESHOLD seq=12 value=350ppm crc=OK

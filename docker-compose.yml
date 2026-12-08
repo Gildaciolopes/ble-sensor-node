@@ -12,5 +12,25 @@ services:
       && cmake --build /build
       && ctest --test-dir /build --output-on-failure"
 
+  # Decodes hex from stdin (or a file path inside the container, e.g. /src/tools/cli/tests/all_types.hex):
+  #   docker compose run --rm -T decode < capture.hex
+  # Build chatter goes to stderr so stdout holds only the decoded lines.
+  decode:
+    build:
+      context: .
+      dockerfile: docker/linux.Dockerfile
+    volumes:
+      - .:/src:ro
+      - decode-build:/build
+    entrypoint:
+      - bash
+      - -c
+      - >-
+        cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBSN_BUILD_TESTS=OFF >&2
+        && cmake --build /build --target bsn-decode >&2
+        && exec /build/tools/cli/bsn-decode "$$@"
+      - bsn-decode
+
 volumes:
   linux-build:
+  decode-build:

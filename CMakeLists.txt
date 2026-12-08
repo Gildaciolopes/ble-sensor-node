@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ble_sensor_node LANGUAGES CXX)
+project(ble_sensor_node LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,3 +13,4 @@ if(BSN_BUILD_TESTS)
 endif()
 
 add_subdirectory(core)
+add_subdirectory(tools/cli)

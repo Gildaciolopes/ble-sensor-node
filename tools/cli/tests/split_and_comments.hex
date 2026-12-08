@@ -1,0 +1,6 @@
+# a frame split across lines, with 0x prefixes, colons and commas
+A5 01 10
+0C 02 00 # header done
+0x5E,0x01:F9 08
+a5:01:11:0d:01:00:01:2c:fb
+A501 7E29 0100 0C1B AB

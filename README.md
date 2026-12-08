@@ -61,7 +61,7 @@ flowchart LR
       lossy link)
 - [x] Sensor state machine (`IDLE → MONITORING → ALARM → VENTING → COOLDOWN`), with hysteresis
       and every undrawn transition rejected by tests
-- [ ] Linux CLI decoder
+- [x] Linux CLI decoder (`bsn-decode`, golden-file tests on macOS and in Docker on Linux)
 - [ ] macOS device simulator over real BLE (C API bridge to the C++ core)
 - [ ] iOS app: connection state machine, telemetry, commands
 - [ ] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART (Wokwi) and BLE (NimBLE)
@@ -76,6 +76,7 @@ make build      # configure + build the C++ core
 make test       # run the GoogleTest suite
 make test-linux # same suite on Ubuntu 24.04 + GCC in Docker Compose
 make lint       # clang-format check
+make decode FILE=dump.hex  # decode a hex dump (or: docker compose run --rm -T decode < dump.hex)
 make firmware   # build the ESP32 firmware (uses an installed `pio`, otherwise runs PlatformIO through uv)
 ```
 
@@ -86,7 +87,7 @@ core/        portable C++17 protocol + state machines, GoogleTest suite
 firmware/    ESP32 (PlatformIO); Wokwi diagram for simulation
 sim-macos/   macOS app acting as the BLE device (planned)
 ios-app/     iOS central app in Swift (planned)
-tools/cli/   Linux frame decoder (planned)
+tools/cli/   bsn-decode: hex dump → one line per frame (Linux and macOS)
 docs/        protocol, state machines, architecture, feasibility notes
 ```
 

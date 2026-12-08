@@ -1,0 +1,7 @@
+# leading garbage, then valid and broken frames mixed
+00 11 22 33
+A5 01 01 28 07 00 B4 00 01 15 0E 00 00 28 B8
+A5 01 01 28 07 00 B4 00 01 15 0E 00 00 28 B9   # corrupted CRC
+A5 02 7F                                       # bad version
+A5 01 01 00 FB 01                              # LEN 507 > 506
+A5 01 10 0C 02 00 5E 01 F9 08
