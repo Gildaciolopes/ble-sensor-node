@@ -18,11 +18,11 @@
 
 ## Phase 2: Swift package (testable)
 
-- [ ] T002 [P] Root `Package.swift` (swift-tools 5.9+, platforms macOS 14 / iOS 17): `BSNCore`
+- [x] T002 [P] Root `Package.swift` (swift-tools 5.9+, platforms macOS 14 / iOS 17): `BSNCore`
   (path `core`, sources `src`, publicHeadersPath `include`, C++17, custom
   `core/include/module.modulemap` exposing only `bsn/c_api.h`), `BSNKit` (`swift/BSNKit`),
   `BSNKitTests` (`swift/BSNKitTests`). BSNKit: `GATT` UUIDs, `FrameRouter`,
-  `NotificationQueue`, `DeviceSimulator` (wraps `bsn_device*`, injected clock closure, frame log
+  `NotifyQueue`, `DeviceSimulator` (wraps `bsn_device*`, injected clock closure, frame log
   entries with `bsn_format_frame`), `attMTU(fromMaximumUpdateValueLength:)`. Tests for each.
   `make swift-test` target. `.gitignore` `.build/`, `*.xcodeproj`.
 

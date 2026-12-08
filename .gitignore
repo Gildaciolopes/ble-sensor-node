@@ -10,3 +10,6 @@ DerivedData/
 .build/
 .env
 .env.*
+.build/
+*.xcodeproj/
+.swiftpm/

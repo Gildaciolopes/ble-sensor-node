@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean decode
+.PHONY: build test lint test-linux format firmware clean decode swift-test
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -15,6 +15,9 @@ test: build
 
 lint:
 	$(CLANG_FORMAT) --dry-run --Werror $(CPP_SOURCES)
+
+swift-test:
+	swift test
 
 test-linux:
 	docker compose run --rm --build linux-tests
