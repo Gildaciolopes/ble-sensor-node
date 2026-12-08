@@ -333,4 +333,23 @@ TEST(ReliableSender, ListenerMayChainNextSend) {
   EXPECT_EQ(listener.outcomes.size(), 1U);
 }
 
+TEST(ReliableSender, ResetWithListenerSendingUsesNewSequence) {
+  TestClock clock;
+  RecordingTransport transport;
+  ChainingListener listener;
+  bsn::ReliableSender sender(transport, clock, listener);
+  for (int i = 0; i < 5; ++i) {
+    ASSERT_EQ(sender.send(bsn::make_fan(true)), bsn::SendResult::Ok);
+    sender.on_ack(sender.next_seq() == 0 ? 255 : static_cast<std::uint8_t>(sender.next_seq() - 1U));
+  }
+  ASSERT_EQ(sender.send(bsn::make_fan(true)), bsn::SendResult::Ok);  // SEQ 5 in flight
+  listener.outcomes.clear();
+  listener.sender = &sender;
+  sender.reset();  // on_outcome(5, Failed) sends again from inside the listener
+  EXPECT_EQ(listener.next_result, bsn::SendResult::Ok);
+  ASSERT_EQ(transport.writes.size(), 7U);
+  EXPECT_EQ(transport.writes.back()[3], 0U);  // SEQ byte of the frame sent on the new connection
+  EXPECT_EQ(sender.next_seq(), 1U);
+}
+
 }  // namespace

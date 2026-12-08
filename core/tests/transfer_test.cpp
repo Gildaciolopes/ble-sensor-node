@@ -157,6 +157,12 @@ TEST(Transfer, FourKilobytesSurviveThirtyPercentLossBothWays) {
   EXPECT_EQ(r.sender.sent, 32U);
   // Fixed seed: the exact count is part of the documented result (README, docs/protocol.md).
   EXPECT_EQ(r.sender.retransmissions, kExpectedRetransmissions);
+  // Other figures quoted in docs/protocol.md for this seed.
+  EXPECT_EQ(r.a_to_b.dropped, 26U);
+  EXPECT_EQ(r.a_to_b.sent, 74U);
+  EXPECT_EQ(r.b_to_a.dropped, 16U);
+  EXPECT_EQ(r.b_to_a.sent, 48U);
+  EXPECT_EQ(r.elapsed_ms, 4840U);
   RecordProperty("retransmissions", static_cast<int>(r.sender.retransmissions));
 }
 

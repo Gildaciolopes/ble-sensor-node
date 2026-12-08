@@ -59,8 +59,10 @@ void ReliableSender::link_lost() noexcept {
 }
 
 void ReliableSender::reset() noexcept {
-  link_lost();
+  // Restart SEQ before reporting the abort, so a listener that sends from on_outcome already
+  // uses the new connection's sequence.
   next_seq_ = 0;
+  link_lost();
 }
 
 void ReliableSender::retry_or_fail() noexcept {
