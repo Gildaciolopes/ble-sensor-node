@@ -5,6 +5,7 @@ add_library(bsn_core
   src/parser.cpp
   src/reliable.cpp
   src/endpoint.cpp
+  src/event_log.cpp
 )
 target_include_directories(bsn_core PUBLIC include)
 target_compile_features(bsn_core PUBLIC cxx_std_17)
@@ -32,6 +33,7 @@ if(BSN_BUILD_TESTS)
     tests/reliable_test.cpp
     tests/endpoint_test.cpp
     tests/transfer_test.cpp
+    tests/event_log_test.cpp
   )
   target_include_directories(bsn_core_tests PRIVATE tests)
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)
