@@ -91,10 +91,14 @@ final class PeripheralController: NSObject, ObservableObject {
 
     private func tick() {
         simulator.poll()
-        deviceState = simulator.state
-        faultStats = simulator.faultStats
-        frameLog = simulator.frameLog
-        queueDrops = queue.droppedCount
+        // Publish only on change: assigning an equal value still re-renders SwiftUI views.
+        let state = simulator.state
+        if state != deviceState { deviceState = state }
+        let faults = simulator.faultStats
+        if faults != faultStats { faultStats = faults }
+        let log = simulator.frameLog
+        if log.count != frameLog.count || log.last != frameLog.last { frameLog = log }
+        if queue.droppedCount != queueDrops { queueDrops = queue.droppedCount }
     }
 
     private func applyFaults() {
@@ -184,6 +188,9 @@ extension PeripheralController: CBPeripheralManagerDelegate {
             } else {
                 if peripheral.isAdvertising { peripheral.stopAdvertising() }
                 isAdvertising = false
+                // CoreBluetooth drops published services when Bluetooth turns off or resets:
+                // add the service again on the next poweredOn.
+                serviceAdded = false
                 endSession()
             }
         }
@@ -193,7 +200,10 @@ extension PeripheralController: CBPeripheralManagerDelegate {
         _ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?
     ) {
         MainActor.assumeIsolated {
-            guard error == nil else { return }
+            guard error == nil else {
+                serviceAdded = false
+                return
+            }
             serviceAdded = true
             startAdvertisingIfReady()
         }
@@ -231,7 +241,12 @@ extension PeripheralController: CBPeripheralManagerDelegate {
                 peripheral.respond(to: request, withResult: .attributeNotFound)
                 return
             }
-            if latestStatus == nil { simulator.sendStatus() }
+            // A read at offset 0 asks the core for a fresh STATUS frame (threshold and fan may have
+            // changed); continuation reads (offset > 0) reuse it so long reads stay consistent.
+            if request.offset == 0 {
+                latestStatus = nil
+                simulator.sendStatus()
+            }
             guard let status = latestStatus else {
                 peripheral.respond(to: request, withResult: .unlikelyError)
                 return
