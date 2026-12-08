@@ -4,15 +4,15 @@
 
 ## Phase 1: User Story 1 — line format + CLI (P1)
 
-- [ ] T001 [P] [US1] Parser rejection hook (`FrameSink::on_reject`, `RejectReason`) + tests in
+- [x] T001 [P] [US1] Parser rejection hook (`FrameSink::on_reject`, `RejectReason`) + tests in
   `core/tests/parser_test.cpp`
-- [ ] T002 [P] [US1] `core/tests/format_test.cpp` then `core/include/bsn/format.hpp` +
+- [x] T002 [P] [US1] `core/tests/format_test.cpp` then `core/include/bsn/format.hpp` +
   `core/src/format.cpp`: every row of the line-format table, buffer-too-small contract, no I/O
   headers (manual integer/hex formatting)
-- [ ] T003 [US1] `tools/cli/main.cpp` (`bsn-decode`), `tools/cli/CMakeLists.txt`, golden tests in
+- [x] T003 [US1] `tools/cli/main.cpp` (`bsn-decode`), `tools/cli/CMakeLists.txt`, golden tests in
   `tools/cli/tests/*.hex` + `*.out` run by a CTest CMake script (stdout compare, exit codes),
   `tools/cli/README.md`; root `CMakeLists.txt` adds `tools/cli`
-- [ ] T004 [US1] `docker-compose.yml`: `decode` service (`bsn-decode` reading stdin); Makefile
+- [x] T004 [US1] `docker-compose.yml`: `decode` service (`bsn-decode` reading stdin); Makefile
   `decode` target; `docs/protocol.md` "Human-readable form" with every line
 
 ## Phase 2: User Stories 2–3 — C API (P1)
@@ -24,5 +24,5 @@
 
 ## Phase 3: Polish
 
-- [ ] T006 README: tick "Linux CLI decoder"; add C API note to architecture docs; CI already runs
+- [x] T006 README: tick "Linux CLI decoder"; add C API note to architecture docs; CI already runs
   CTest (verify the CLI goldens run in CI and in `make test-linux`)

@@ -1,0 +1,6 @@
+# valid CRC, payload rejected by the message layer
+A5 01 01 05 02 00 01 02 43 D1                  # TELEMETRY too short
+A5 01 11 06 01 00 02 50 D5                     # CMD_FAN value 2
+A5 01 7F 07 02 00 01 09 94 E1                  # NACK reason 9
+A5 01 12 08 01 00 00 9A B9                     # SILENCE_ALARM with payload
+A5 01 01 09 07 00 00 00 09 00 00 00 00 1C 63   # TELEMETRY state 9

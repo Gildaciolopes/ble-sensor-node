@@ -12,6 +12,17 @@
    - Host tests: an in-memory link with fault injection.
 3. **Clients**: the iOS app (CoreBluetooth central) and the Linux CLI decoder.
 
+### C API (`core/include/bsn/c_api.h`)
+
+The Swift apps reach the core only through a C99 header (decision D2). It exposes a **device**
+handle (the whole device: sensor machine, event log, log transfer, telemetry, reliable endpoint)
+for the macOS simulator, a **client** handle (reliable endpoint + log reassembly) for the iOS
+app, and helpers (`bsn_version`, `bsn_crc16`, `bsn_format_frame`). Bytes and time go through
+callbacks with a user context; events come back through callbacks. Handles are allocated once
+in `create` with non-throwing `new`; nothing allocates afterwards, every call is `NULL`-safe and
+returns a status code, and no exception can cross the boundary. A plain C test compiles the
+header as C99.
+
 ## Decisions
 
 | # | Decision | Why |

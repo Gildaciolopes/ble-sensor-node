@@ -29,6 +29,7 @@ void FrameParser::process(FrameSink& sink) noexcept {
     }
     if (fill_ >= 2 && buf_[1] != kVersion) {
       ++stats_.bad_version;
+      sink.on_reject(RejectReason::BadVersion);
       drop(1, true);
       continue;
     }
@@ -39,6 +40,7 @@ void FrameParser::process(FrameSink& sink) noexcept {
         static_cast<std::size_t>(buf_[4]) | (static_cast<std::size_t>(buf_[5]) << 8U);
     if (payload_len > kMaxPayload) {
       ++stats_.bad_length;
+      sink.on_reject(RejectReason::BadLength);
       drop(1, true);
       continue;
     }
@@ -53,6 +55,7 @@ void FrameParser::process(FrameSink& sink) noexcept {
       drop(total, false);
     } else {
       ++stats_.bad_crc;
+      sink.on_reject(RejectReason::BadCrc);
       drop(1, true);
     }
   }

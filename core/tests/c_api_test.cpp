@@ -292,4 +292,18 @@ TEST(CApi, DeviceDefaultConfigAndDisconnect) {
   bsn_device_destroy(d);
 }
 
+TEST(CApi, FormatFrameMatchesCliLine) {
+  const std::uint8_t frame[] = {0xA5, 0x01, 0x10, 0x0C, 0x02, 0x00, 0x5E, 0x01, 0xF9, 0x08};
+  char line[128];
+  const std::size_t n = bsn_format_frame(frame, sizeof frame, line, sizeof line);
+  EXPECT_STREQ(line, "CMD SET_THRESHOLD seq=12 value=350ppm crc=OK");
+  EXPECT_EQ(n, std::strlen(line));
+  char tiny[4];
+  EXPECT_EQ(bsn_format_frame(frame, sizeof frame, tiny, sizeof tiny), n);
+  EXPECT_STREQ(tiny, "CMD");
+  EXPECT_EQ(bsn_format_frame(frame, sizeof frame, nullptr, 0), n);
+  EXPECT_EQ(bsn_format_frame(frame, sizeof frame - 1, line, sizeof line), 0U);
+  EXPECT_EQ(bsn_format_frame(nullptr, 10, line, sizeof line), 0U);
+}
+
 }  // namespace

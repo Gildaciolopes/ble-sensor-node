@@ -1,0 +1,11 @@
+# One frame of every message type (specs/001-frame-codec/contracts/test-vectors.md).
+A5 01 01 28 07 00 B4 00 01 15 0E 00 00 28 B8   # TELEMETRY
+A5 01 02 01 05 00 00 01 5E 01 01 04 66         # STATUS
+A5 01 10 0C 02 00 5E 01 F9 08                  # CMD_SET_THRESHOLD
+A5 01 11 0D 01 00 01 2C FB                     # CMD_FAN
+A5 01 12 0E 00 00 93 56                        # CMD_SILENCE_ALARM
+A5 01 13 FF 00 00 45 F4                        # CMD_GET_LOG
+A5 01 20 07 08 00 0A 00 04 00 DE AD BE EF B3 33 # LOG_CHUNK
+A5 01 7E 29 01 00 0C 1B AB                     # ACK
+A5 01 7F 29 02 00 0C 01 DC D1                  # NACK
+A5 01 55 03 02 00 01 02 F3 6A                  # unknown type 0x55

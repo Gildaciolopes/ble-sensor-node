@@ -12,6 +12,8 @@
 #include "bsn/device.hpp"
 #include "bsn/endpoint.hpp"
 #include "bsn/event_log.hpp"
+#include "bsn/format.hpp"
+#include "bsn/frame.hpp"
 #include "bsn/log_transfer.hpp"
 #include "bsn/messages.hpp"
 #include "bsn/protocol.hpp"
@@ -151,6 +153,13 @@ const char* bsn_version(void) { return "0.4.0"; }
 uint16_t bsn_crc16(const uint8_t* data, size_t len) {
   if (data == nullptr) return bsn::kCrc16Init;
   return bsn::crc16(data, len);
+}
+
+size_t bsn_format_frame(const uint8_t* frame, size_t len, char* out, size_t cap) {
+  if (frame == nullptr) return 0;
+  bsn::FrameView view{};
+  if (bsn::decode_frame(frame, len, view) != bsn::DecodeStatus::Ok) return 0;
+  return bsn::format_frame(view, cap > 0 ? out : nullptr, out != nullptr ? cap : 0);
 }
 
 void bsn_device_config_default(bsn_device_config* cfg) {

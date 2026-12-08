@@ -331,4 +331,57 @@ TEST(Parser, StatsCountEachReason) {
   EXPECT_EQ(parser.pending(), 0U);
 }
 
+// Records rejection reasons in order, on top of collecting frames.
+class RejectSink : public CollectingSink {
+ public:
+  void on_reject(bsn::RejectReason reason) override { reasons.push_back(reason); }
+  std::vector<bsn::RejectReason> reasons;
+};
+
+TEST(ParserReject, ReportsEachReasonOncePerCandidate) {
+  using bsn::RejectReason;
+  Bytes bad_crc = hex(kTelemetry);
+  bad_crc.back() ^= 0x01U;
+  const Bytes stream = concat({hex("A5 02"), hex("A5 01 01 00 FB 01"), bad_crc, hex(kTelemetry)});
+  FrameParser parser;
+  RejectSink sink;
+  feed(parser, sink, stream);
+  ASSERT_EQ(sink.frames.size(), 1U);
+  EXPECT_EQ(sink.reasons, (std::vector<RejectReason>{RejectReason::BadVersion, RejectReason::BadLength,
+                                                     RejectReason::BadCrc}));
+  EXPECT_EQ(parser.stats().bad_version, 1U);
+  EXPECT_EQ(parser.stats().bad_length, 1U);
+  EXPECT_EQ(parser.stats().bad_crc, 1U);
+}
+
+TEST(ParserReject, ByteWiseFeedGivesSameReasons) {
+  Bytes bad_crc = hex(kTelemetry);
+  bad_crc.back() ^= 0x01U;
+  FrameParser parser;
+  RejectSink sink;
+  feed_in_pieces(parser, sink, bad_crc, 1);
+  ASSERT_EQ(sink.reasons.size(), 1U);
+  EXPECT_EQ(sink.reasons[0], bsn::RejectReason::BadCrc);
+}
+
+TEST(ParserReject, DefaultHookKeepsExistingSinksWorking) {
+  Bytes bad_crc = hex(kTelemetry);
+  bad_crc.back() ^= 0x01U;
+  FrameParser parser;
+  CollectingSink sink;  // does not override on_reject
+  feed(parser, sink, concat({bad_crc, hex(kTelemetry)}));
+  EXPECT_EQ(sink.frames.size(), 1U);
+  EXPECT_EQ(parser.stats().bad_crc, 1U);
+}
+
+TEST(ParserReject, ValidFramesNeverReject) {
+  FrameParser parser;
+  RejectSink sink;
+  for (const auto& v : kVectors) {
+    feed(parser, sink, hex(v.frame));
+  }
+  EXPECT_TRUE(sink.reasons.empty());
+  EXPECT_EQ(sink.frames.size(), std::size(kVectors));
+}
+
 }  // namespace

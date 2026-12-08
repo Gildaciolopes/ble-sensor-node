@@ -9,12 +9,19 @@
 
 namespace bsn {
 
+/// Why the parser rejected a candidate frame start (same events as the ParserStats counters).
+enum class RejectReason : std::uint8_t { BadVersion, BadLength, BadCrc };
+
 /// Receives validated frames from FrameParser.
 class FrameSink {
  public:
   /// Called once per valid frame; `frame` (and its payload) is valid only during the call.
   /// Must not call `feed()` on the same parser (not re-entrant); calling `reset()` is allowed.
   virtual void on_frame(const FrameView& frame) = 0;
+
+  /// Called once per rejected candidate, at the same points the matching ParserStats counter is
+  /// incremented. Default: ignore. Same re-entrancy rules as `on_frame`.
+  virtual void on_reject(RejectReason /*reason*/) {}
 
  protected:
   ~FrameSink() = default;

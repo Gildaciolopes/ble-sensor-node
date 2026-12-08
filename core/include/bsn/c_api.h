@@ -21,6 +21,10 @@ typedef enum bsn_status {
 
 const char* bsn_version(void);                       /* e.g. "0.4.0" */
 uint16_t bsn_crc16(const uint8_t* data, size_t len); /* NULL with len 0 -> 0xFFFF */
+/* Formats one complete frame as the bsn-decode line (docs/protocol.md, "Human-readable form").
+   Returns the line length (without NUL) a big enough buffer would hold, or 0 if `frame` is not
+   exactly one valid frame. Writes at most cap-1 chars plus a NUL; 1100 bytes always suffice. */
+size_t bsn_format_frame(const uint8_t* frame, size_t len, char* out, size_t cap);
 
 /* Shared callbacks */
 typedef bool (*bsn_write_fn)(void* ctx, const uint8_t* data, size_t len);

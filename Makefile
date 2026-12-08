@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean
+.PHONY: build test lint test-linux format firmware clean decode
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -18,6 +18,14 @@ lint:
 
 test-linux:
 	docker compose run --rm --build linux-tests
+
+# Decode a hex capture on Linux in Docker: `make decode FILE=capture.hex` (stdin when FILE is unset).
+decode:
+ifdef FILE
+	docker compose run --rm --build -T decode < $(FILE)
+else
+	docker compose run --rm --build -T decode
+endif
 
 format:
 	$(CLANG_FORMAT) -i $(CPP_SOURCES)
