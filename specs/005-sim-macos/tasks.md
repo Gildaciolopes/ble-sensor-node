@@ -5,7 +5,7 @@
 
 ## Phase 1: Core fault injection (C++)
 
-- [ ] T001 [P] `core/include/bsn/fault_injector.hpp` + `core/src/fault_injector.cpp` + tests:
+- [x] T001 [P] `core/include/bsn/fault_injector.hpp` + `core/src/fault_injector.cpp` + tests:
   `FaultConfig {drop_ppm, corrupt_ppm, duplicate_ppm}`, seeded SplitMix64 in core,
   `Action decide(len)` → {drop | deliver(corrupt bit index or none) | deliver twice}; deterministic;
   stats. C API: `bsn_faults {uint32 drop_ppm, corrupt_ppm, duplicate_ppm; uint64 seed}`,

@@ -11,6 +11,7 @@ add_library(bsn_core
   src/device.cpp
   src/c_api.cpp
   src/format.cpp
+  src/fault_injector.cpp
 )
 target_include_directories(bsn_core PUBLIC include)
 target_compile_features(bsn_core PUBLIC cxx_std_17)
@@ -44,6 +45,7 @@ if(BSN_BUILD_TESTS)
     tests/device_test.cpp
     tests/c_api_test.cpp
     tests/format_test.cpp
+    tests/fault_injector_test.cpp
   )
   target_include_directories(bsn_core_tests PRIVATE tests)
   target_link_libraries(bsn_core_tests PRIVATE bsn_core GTest::gtest_main)

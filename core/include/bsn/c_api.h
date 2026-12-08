@@ -19,7 +19,7 @@ typedef enum bsn_status {
   BSN_ERR_NO_MEMORY = 4
 } bsn_status;
 
-const char* bsn_version(void);                       /* e.g. "0.4.0" */
+const char* bsn_version(void);                       /* e.g. "0.5.0" */
 uint16_t bsn_crc16(const uint8_t* data, size_t len); /* NULL with len 0 -> 0xFFFF */
 /* Formats one complete frame as the bsn-decode line (docs/protocol.md, "Human-readable form").
    Returns the line length (without NUL) a big enough buffer would hold, or 0 if `frame` is not
@@ -45,7 +45,20 @@ typedef struct bsn_device_state {
   bool buzzer_on, fan_on;
   uint32_t uptime_s, log_records, rejected_commands, rejected_get_log;
   bool log_transfer_active;
+  uint32_t frames_sent, retransmissions,
+      frames_received; /* reliable frames sent, resends, valid frames parsed */
 } bsn_device_state;
+/* Seeded fault injection on the device link. ppm = parts per million (0..1,000,000). Applied to
+   each outgoing write (drop, one flipped bit, or sent twice) and to each bsn_device_on_bytes call
+   (treated as one packet). Setting faults restarts the random sequence and clears the stats. */
+typedef struct bsn_faults {
+  uint32_t drop_ppm, corrupt_ppm, duplicate_ppm;
+  uint64_t seed;
+} bsn_faults;
+typedef struct bsn_fault_stats {
+  uint32_t out_dropped, out_corrupted, out_duplicated;
+  uint32_t in_dropped, in_corrupted, in_duplicated;
+} bsn_fault_stats;
 bsn_device* bsn_device_create(const bsn_device_config* cfg /* NULL = defaults */, bsn_write_fn write,
                               bsn_now_fn now, void* ctx);
 void bsn_device_destroy(bsn_device* d);
@@ -56,6 +69,9 @@ bsn_status bsn_device_set_att_mtu(bsn_device* d, uint16_t att_mtu);
 bsn_status bsn_device_on_disconnect(bsn_device* d);
 bsn_status bsn_device_send_status(bsn_device* d);
 bsn_status bsn_device_get_state(const bsn_device* d, bsn_device_state* out);
+/* BSN_ERR_INVALID if any ppm is above 1,000,000. NULL faults = all zero. */
+bsn_status bsn_device_set_faults(bsn_device* d, const bsn_faults* faults);
+bsn_status bsn_device_get_fault_stats(const bsn_device* d, bsn_fault_stats* out);
 
 /* ---- client (iOS app) ---- */
 typedef struct bsn_client bsn_client;
