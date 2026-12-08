@@ -13,8 +13,7 @@ namespace bsn {
 class FrameSink {
  public:
   /// Called once per valid frame; `frame` (and its payload) is valid only during the call.
-  /// Must not call
-  /// `feed()` on the same parser (not re-entrant); calling `reset()` is allowed.
+  /// Must not call `feed()` on the same parser (not re-entrant); calling `reset()` is allowed.
   virtual void on_frame(const FrameView& frame) = 0;
 
  protected:
