@@ -40,12 +40,12 @@ implementation and must fail first.
 
 ## Phase 5: User Story 3 — typed payloads (P2)
 
-- [ ] T008 [P] [US3] Write `core/tests/messages_test.cpp`: each vector via `encode_message`
+- [x] T008 [P] [US3] Write `core/tests/messages_test.cpp`: each vector via `encode_message`
   equals bytes and `decode_message` round-trips; unknown type → `UnknownType` (seq still
   readable); wrong length per type → `BadLength`; `state=5`, `on=2`, `fan_on=2`, NACK reason 0
   and 6, `LOG_CHUNK` overflow → `InvalidValue`; empty `LOG_CHUNK` with `total_len=0` ok;
   `encode_message` rejects invalid values; `to_nack_reason` mapping
-- [ ] T009 [US3] Implement `core/include/bsn/messages.hpp` + `core/src/messages.cpp`
+- [x] T009 [US3] Implement `core/include/bsn/messages.hpp` + `core/src/messages.cpp`
 
 ## Phase 6: Polish and cross-cutting
 
