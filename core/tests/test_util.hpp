@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include "bsn/parser.hpp"
 
 namespace bsn_test {
 
@@ -51,5 +54,25 @@ inline std::vector<std::uint8_t> hex(const std::string& text) {
   }
   return bytes;
 }
+
+/// Stores a copy of every frame delivered by the parser.
+class CollectingSink : public bsn::FrameSink {
+ public:
+  struct Frame {
+    std::uint8_t type;
+    std::uint8_t seq;
+    std::vector<std::uint8_t> payload;
+  };
+
+  void on_frame(const bsn::FrameView& frame) override {
+    Frame f{frame.type, frame.seq, {}};
+    if (frame.len > 0) {
+      f.payload.assign(frame.payload, frame.payload + frame.len);
+    }
+    frames.push_back(std::move(f));
+  }
+
+  std::vector<Frame> frames;
+};
 
 }  // namespace bsn_test
