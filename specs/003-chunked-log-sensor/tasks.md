@@ -17,7 +17,7 @@
 
 ## Phase 2: User Story 2 — log transfer (P1)
 
-- [ ] T003 [P] [US2] `core/tests/log_transfer_test.cpp` then `core/include/bsn/log_transfer.hpp` +
+- [x] T003 [P] [US2] `core/tests/log_transfer_test.cpp` then `core/include/bsn/log_transfer.hpp` +
   `core/src/log_transfer.cpp`: `log_chunk_data_size` (MTU 20, 23, 185, 247, 517, 65535); sender
   chunking incl. exact multiple, one record, empty log; snapshot isolation; failure → Failed once;
   receiver complete / too large / total_len mismatch / out-of-order offset / chunks after
