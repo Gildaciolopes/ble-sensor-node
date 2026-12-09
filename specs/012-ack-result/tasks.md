@@ -7,4 +7,4 @@
   together).
 - [x] T002 Swift BSNKit + tests; iOS outcome text + HIL expectation; sim-macos builds.
 - [x] T003 Firmware build/tests, Wokwi scenario asserts the result.
-- [ ] T004 READMEs, architecture note; review gate; PR; HIL run before any hardware claim.
+- [x] T004 READMEs, architecture note; review gate; PR; HIL run before any hardware claim.

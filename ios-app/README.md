@@ -50,6 +50,9 @@ Last run: 2026-12-09, iPhone 15 (iOS 26.7.3) ↔ MacBook (macOS 26.4): both test
 row. The first run found a real bug: when the device app quits, macOS keeps the BLE link up and
 only removes the GATT service, so the iPhone never saw a disconnect. The adapter now treats an
 invalidated service as a lost link.
+Re-run with protocol draft 0.2 (command result in the ACK) on 2026-12-09, same devices: both
+tests passed; the threshold command showed "applied" and Fan on in MONITORING showed "rejected:
+not allowed in this state".
 
 The table below covers what the UI tests do not: alarm-time commands, Bluetooth off and fault
 injection.
