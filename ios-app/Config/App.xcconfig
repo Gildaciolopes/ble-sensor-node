@@ -1,0 +1,3 @@
+// Shared signing settings. Your own team ID goes in Local.xcconfig (git-ignored).
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"

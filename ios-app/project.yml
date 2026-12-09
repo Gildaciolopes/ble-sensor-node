@@ -1,0 +1,39 @@
+name: BSNMonitor
+options:
+  bundleIdPrefix: io.github.gildaciolopes
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  BSN:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+targets:
+  BSNMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    dependencies:
+      - package: BSN
+        product: BSNKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.gildaciolopes.bsnmonitor
+        PRODUCT_NAME: BSNMonitor
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.7.0"
+        CURRENT_PROJECT_VERSION: "1"
+schemes:
+  BSNMonitor:
+    build:
+      targets:
+        BSNMonitor: all
+    run:
+      config: Debug

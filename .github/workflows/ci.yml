@@ -59,3 +59,7 @@ jobs:
         run: brew install xcodegen
       - name: Build simulator app (unsigned)
         run: make sim-macos
+      - name: BSNKit tests on an iOS simulator
+        run: make ios-test
+      - name: Build iPhone app (unsigned, simulator)
+        run: make ios-app

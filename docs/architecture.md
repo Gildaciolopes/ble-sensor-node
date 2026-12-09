@@ -36,6 +36,19 @@ not queued, and the queue is cleared when a new session starts, so a central nev
 telemetry. Fault injection (drop / corrupt / duplicate, seeded)
 runs inside the core device handle, so the UI toggles are just settings.
 
+### iOS app (central)
+
+`BSNKit` also holds the central side, still without CoreBluetooth: `CentralManaging` describes the
+few calls the app needs (scan, connect, discover, write, read) with string UUIDs and byte arrays,
+and reports everything through one `CentralEvent` enum. `CentralController` feeds those events to
+the core connection machine (`bsn_conn`), runs the actions it returns, and routes notified bytes
+into the core client (`bsn_client`), which handles ACKs, retries and log reassembly.
+`ios-app/` is an XcodeGen SwiftUI app whose `CoreBluetoothCentral` only translates between
+`CBCentralManager` / `CBPeripheral` and that protocol. The tests replace it with `FakeCentral`,
+which can be wired to a real `bsn_device`, so the connect, reconnect, command and multi-chunk log
+paths run end to end without a radio, both with `swift test` on macOS and with `xcodebuild test`
+on an iPhone simulator in CI.
+
 ## Decisions
 
 | # | Decision | Why |

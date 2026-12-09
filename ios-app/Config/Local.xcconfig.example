@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig (git-ignored) and set your team ID.
+// A free personal team (Xcode > Settings > Accounts, sign in with an Apple ID) is enough
+// to run on your own iPhone.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

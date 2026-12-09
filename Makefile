@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos
+.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -22,6 +22,16 @@ swift-test:
 # Unsigned build of the macOS simulator app (needs xcodegen); the .xcodeproj is generated, not committed.
 sim-macos:
 	cd sim-macos && xcodegen generate && xcodebuild -project BSNSimulator.xcodeproj -scheme BSNSimulator -configuration Debug -derivedDataPath ../build/sim-macos CODE_SIGNING_ALLOWED=NO build
+
+# Unsigned simulator build of the iPhone app (needs xcodegen); the .xcodeproj is generated, not committed.
+ios-app:
+	cd ios-app && xcodegen generate && xcodebuild build -project BSNMonitor.xcodeproj -scheme BSNMonitor -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/ios-app CODE_SIGNING_ALLOWED=NO
+
+# BSNKit tests on an iOS simulator (package scheme, run from the repo root).
+IOS_SIM ?= $(shell xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
+ios-test:
+	$(if $(IOS_SIM),,$(error no available iPhone simulator; install one in Xcode or pass IOS_SIM=<udid>))
+	xcodebuild test -scheme BSN-Package -destination id=$(IOS_SIM)
 
 test-linux:
 	docker compose run --rm --build linux-tests

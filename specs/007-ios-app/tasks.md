@@ -21,7 +21,7 @@ changes), `swift test`, `make ios-test` (BSNKit tests on an iPhone simulator), `
 
 ## Phase 2: Swift (parallel after T001)
 
-- [ ] T002 [P] [US1–US5] `swift/BSNKit/Central.swift` (`CentralPower`, `CentralEvent`,
+- [x] T002 [P] [US1–US5] `swift/BSNKit/Central.swift` (`CentralPower`, `CentralEvent`,
   `CentralManaging`), `ConnectionMachine.swift`, `SensorClient.swift` (wraps `bsn_client`:
   callbacks via `Unmanaged`, `Telemetry`, `DeviceStatus`, `CommandOutcome`, `LogEntry`,
   `LogDownloadState`), `CentralController.swift` per contract.
@@ -33,7 +33,7 @@ changes), `swift test`, `make ios-test` (BSNKit tests on an iPhone simulator), `
   outcome delivered + status re-read, command failed when the fake drops writes, buttons ignored
   unless READY, multi-chunk log download at ATT_MTU 23 (≥ 3 chunks) shown as records, log failed
   on link loss. Existing `swift test` stays green.
-- [ ] T003 [P] [US1–US4] `ios-app/project.yml` (iOS 17, SwiftUI app `BSNMonitor`, depends on the
+- [x] T003 [P] [US1–US4] `ios-app/project.yml` (iOS 17, SwiftUI app `BSNMonitor`, depends on the
   local package product `BSNKit`, `Config/App.xcconfig` with `#include? "Local.xcconfig"`, no
   team), `Resources/Info.plist` (`NSBluetoothAlwaysUsageDescription`), `Sources/BSNMonitorApp.swift`,
   `Sources/CoreBluetoothCentral.swift` (thin `CentralManaging` over `CBCentralManager` /
@@ -49,6 +49,6 @@ changes), `swift test`, `make ios-test` (BSNKit tests on an iPhone simulator), `
 
 ## Phase 3: Polish
 
-- [ ] T004 `docs/architecture.md` (central layer, adapter, tests on simulator), README structure
+- [x] T004 `docs/architecture.md` (central layer, adapter, tests on simulator), README structure
   line (`ios-app/` no longer "planned"), README roadmap note (no tick until the owner's manual
   test); review gate; PR.
