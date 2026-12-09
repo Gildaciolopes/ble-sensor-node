@@ -115,6 +115,10 @@ final class PeripheralController: NSObject, ObservableObject {
         case .status?:
             latestStatus = bytes
         case let c?:
+            // Nobody subscribed to that characteristic: CoreBluetooth would refuse the update
+            // and stale frames would pile up in the queue, so drop it here.
+            let subscribers = c == .telemetry ? telemetrySubscribers : responseSubscribers
+            guard !subscribers.isEmpty else { return }
             queue.enqueue(c, bytes)
             drainQueue()
         case nil:
@@ -147,7 +151,10 @@ final class PeripheralController: NSObject, ObservableObject {
             return
         }
         // Only the first subscription starts a session; a second central does not reset it.
-        if wasIdle { simulator.connect() }
+        if wasIdle {
+            queue = NotifyQueue()
+            simulator.connect()
+        }
         let mtu = attMTU(maximumUpdateValueLength: central.maximumUpdateValueLength)
         simulator.setATTMTU(mtu)
         attMTUValue = mtu

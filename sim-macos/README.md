@@ -45,7 +45,7 @@ echo "A5 01 01 00 07 00 78 00 01 0F 00 00 00 1D 87" | ./build/tools/cli/bsn-deco
 | 1 | Run the app, allow Bluetooth | Window shows Bluetooth on, `Advertising: BSN-Sim` |
 | 2 | iPhone: nRF Connect → Scanner | `BSN-Sim` listed, service `24AC5FA0-0C71-4872-A05F-17D09B4B597A` |
 | 3 | Connect | 4 characteristics: telemetry (notify), command (write), response (notify), status (read) |
-| 4 | Enable notify on **telemetry** | One 15-byte value per second starting `A5 01 01`; the app shows the central and the MTU (iOS usually 185) |
+| 4 | Enable notify on **telemetry** | One 15-byte value per second starting `A5 01 01`; the app shows the central and the ATT MTU (515 between iOS 26 and macOS 26; older iPhones often 185) |
 | 5 | Move the ppm slider | Bytes 7–8 (ppm, little-endian) follow the slider |
 | 6 | Enable notify on **response**; read **status** | Status is 13 bytes starting `A5 01 02`; every read returns fresh values (threshold, fan) |
 | 7 | Write `A50110000200900189B6` to **command** (`CMD_SET_THRESHOLD 400`, seq 0) | Response notifies `A5017E00010000AEAE` (ACK seq 0); the app shows threshold 400 |
@@ -60,3 +60,11 @@ echo "A5 01 01 00 07 00 78 00 01 0F 00 00 00 1D 87" | ./build/tools/cli/bsn-deco
 
 Report which rows passed, with the iOS and macOS versions, so the README can state the date of the
 last manual verification.
+
+Last manual verification: **2026-12-09**, MacBook (Apple silicon, macOS 26.4) ↔ iPhone 15
+(iOS 26.7.3) with nRF Connect: all 15 rows passed. Observed ATT MTU 515; with 18 log records the
+whole log (144 B) fit in one `LOG_CHUNK`.
+
+In nRF Connect the characteristics show only their UUIDs: telemetry `F85F4E06-…`, command
+`E2B3AA66-…`, response `AAF9A53A-…`, status `FFC04E30-…`. Write commands as a byte array (hex),
+not as text.

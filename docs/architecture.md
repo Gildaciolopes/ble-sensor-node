@@ -30,7 +30,9 @@ map exposes only `c_api.h` to Swift. `BSNKit` is plain Swift with no CoreBluetoo
 frame → characteristic routing, a bounded notification queue, and `DeviceSimulator` (a wrapper
 over the device handle with a frame log). It is unit-tested with `swift test` in CI.
 `sim-macos/` is an XcodeGen app whose `PeripheralController` only moves bytes and events between
-`CBPeripheralManager` and `DeviceSimulator`. Fault injection (drop / corrupt / duplicate, seeded)
+`CBPeripheralManager` and `DeviceSimulator`. Frames for a characteristic with no subscriber are
+not queued, and the queue is cleared when a new session starts, so a central never receives stale
+telemetry. Fault injection (drop / corrupt / duplicate, seeded)
 runs inside the core device handle, so the UI toggles are just settings.
 
 ## Decisions
