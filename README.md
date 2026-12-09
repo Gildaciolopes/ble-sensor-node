@@ -14,6 +14,14 @@ The goal is **reliable data transfer over an unreliable radio link**: every tran
 dropped, duplicated, reordered and corrupted packets, and that is proven by fault-injection tests,
 not assumed.
 
+![bsn-faultdemo: 4 KB over a link dropping 30% of packets each way](docs/media/fault-demo.gif)
+
+*`make demo`: the device sends 4 KB to the app as 32 chunks over a link that drops 30% of packets
+in each direction. Every lost chunk or ACK is retransmitted after a 100 ms timeout, duplicates are
+re-ACKed but not applied twice, and the data arrives identical. The run is simulated and seeded,
+so it prints the same trace every time; a golden test in CI checks it line by line
+([tools/demo](tools/demo/README.md)).*
+
 > **Status: work in progress.** This repository is built in the open, spec first. The checklist
 > below shows exactly what works today. Nothing is marked done until it has tests and runs in CI.
 
@@ -86,6 +94,7 @@ make build      # configure + build the C++ core
 make test       # run the GoogleTest suite
 make test-linux # same suite on Ubuntu 24.04 + GCC in Docker Compose
 make lint       # clang-format check
+make demo       # watch the reliable transfer survive 30% packet loss (bsn-faultdemo)
 make decode FILE=dump.hex  # decode a hex dump (or: docker compose run --rm -T decode < dump.hex)
 make firmware   # build the ESP32 firmware (uses an installed `pio`, otherwise runs PlatformIO through uv)
 ```
@@ -98,6 +107,7 @@ firmware/    ESP32 (PlatformIO); Wokwi diagram for simulation
 sim-macos/   macOS app acting as the BLE device (CoreBluetooth peripheral, XcodeGen)
 ios-app/     iOS central app in Swift (SwiftUI, XcodeGen)
 tools/cli/   bsn-decode: hex dump → one line per frame (Linux and macOS)
+tools/demo/  bsn-faultdemo: live trace of a transfer over the fault-injection link
 docs/        protocol, state machines, architecture, feasibility notes
 ```
 

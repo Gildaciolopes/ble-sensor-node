@@ -1,0 +1,129 @@
+bsn-faultdemo: 4096 bytes as 32 LOG_CHUNKs of 128 B, device -> app
+link: 30% dropped each way, 10 ms delay; sender: 100 ms timeout, 12 retries; seed 0x24b000030
+
+  0.000s  device -> app  LOG_CHUNK seq=0   offset=0            DROPPED
+  0.100s  device -> app  LOG_CHUNK seq=0   offset=0      retry ok
+  0.110s  app -> device  ACK       seq=0                       DROPPED
+  0.200s  device -> app  LOG_CHUNK seq=0   offset=0      retry ok
+  0.210s  app -> device  ACK       seq=0                       ok
+  0.220s  device -> app  LOG_CHUNK seq=1   offset=128          ok
+  0.230s  app -> device  ACK       seq=1                       ok
+  0.240s  device -> app  LOG_CHUNK seq=2   offset=256          ok
+  0.250s  app -> device  ACK       seq=2                       ok
+  0.260s  device -> app  LOG_CHUNK seq=3   offset=384          DROPPED
+  0.360s  device -> app  LOG_CHUNK seq=3   offset=384    retry DROPPED
+  0.460s  device -> app  LOG_CHUNK seq=3   offset=384    retry DROPPED
+  0.560s  device -> app  LOG_CHUNK seq=3   offset=384    retry ok
+  0.570s  app -> device  ACK       seq=3                       DROPPED
+  0.660s  device -> app  LOG_CHUNK seq=3   offset=384    retry ok
+  0.670s  app -> device  ACK       seq=3                       DROPPED
+  0.760s  device -> app  LOG_CHUNK seq=3   offset=384    retry ok
+  0.770s  app -> device  ACK       seq=3                       ok
+  0.780s  device -> app  LOG_CHUNK seq=4   offset=512          DROPPED
+  0.880s  device -> app  LOG_CHUNK seq=4   offset=512    retry ok
+  0.890s  app -> device  ACK       seq=4                       ok
+  0.900s  device -> app  LOG_CHUNK seq=5   offset=640          DROPPED
+  1.000s  device -> app  LOG_CHUNK seq=5   offset=640    retry ok
+  1.010s  app -> device  ACK       seq=5                       DROPPED
+  1.100s  device -> app  LOG_CHUNK seq=5   offset=640    retry ok
+  1.110s  app -> device  ACK       seq=5                       ok
+  1.120s  device -> app  LOG_CHUNK seq=6   offset=768          DROPPED
+  1.220s  device -> app  LOG_CHUNK seq=6   offset=768    retry DROPPED
+  1.320s  device -> app  LOG_CHUNK seq=6   offset=768    retry DROPPED
+  1.420s  device -> app  LOG_CHUNK seq=6   offset=768    retry ok
+  1.430s  app -> device  ACK       seq=6                       ok
+  1.440s  device -> app  LOG_CHUNK seq=7   offset=896          ok
+  1.450s  app -> device  ACK       seq=7                       ok
+  1.460s  device -> app  LOG_CHUNK seq=8   offset=1024         ok
+  1.470s  app -> device  ACK       seq=8                       DROPPED
+  1.560s  device -> app  LOG_CHUNK seq=8   offset=1024   retry ok
+  1.570s  app -> device  ACK       seq=8                       ok
+  1.580s  device -> app  LOG_CHUNK seq=9   offset=1152         DROPPED
+  1.680s  device -> app  LOG_CHUNK seq=9   offset=1152   retry ok
+  1.690s  app -> device  ACK       seq=9                       ok
+  1.700s  device -> app  LOG_CHUNK seq=10  offset=1280         DROPPED
+  1.800s  device -> app  LOG_CHUNK seq=10  offset=1280   retry ok
+  1.810s  app -> device  ACK       seq=10                      DROPPED
+  1.900s  device -> app  LOG_CHUNK seq=10  offset=1280   retry DROPPED
+  2.000s  device -> app  LOG_CHUNK seq=10  offset=1280   retry ok
+  2.010s  app -> device  ACK       seq=10                      DROPPED
+  2.100s  device -> app  LOG_CHUNK seq=10  offset=1280   retry ok
+  2.110s  app -> device  ACK       seq=10                      ok
+  2.120s  device -> app  LOG_CHUNK seq=11  offset=1408         ok
+  2.130s  app -> device  ACK       seq=11                      ok
+  2.140s  device -> app  LOG_CHUNK seq=12  offset=1536         ok
+  2.150s  app -> device  ACK       seq=12                      ok
+  2.160s  device -> app  LOG_CHUNK seq=13  offset=1664         ok
+  2.170s  app -> device  ACK       seq=13                      DROPPED
+  2.260s  device -> app  LOG_CHUNK seq=13  offset=1664   retry DROPPED
+  2.360s  device -> app  LOG_CHUNK seq=13  offset=1664   retry ok
+  2.370s  app -> device  ACK       seq=13                      ok
+  2.380s  device -> app  LOG_CHUNK seq=14  offset=1792         ok
+  2.390s  app -> device  ACK       seq=14                      ok
+  2.400s  device -> app  LOG_CHUNK seq=15  offset=1920         DROPPED
+  2.500s  device -> app  LOG_CHUNK seq=15  offset=1920   retry ok
+  2.510s  app -> device  ACK       seq=15                      DROPPED
+  2.600s  device -> app  LOG_CHUNK seq=15  offset=1920   retry ok
+  2.610s  app -> device  ACK       seq=15                      ok
+  2.620s  device -> app  LOG_CHUNK seq=16  offset=2048         DROPPED
+  2.720s  device -> app  LOG_CHUNK seq=16  offset=2048   retry ok
+  2.730s  app -> device  ACK       seq=16                      ok
+  2.740s  device -> app  LOG_CHUNK seq=17  offset=2176         ok
+  2.750s  app -> device  ACK       seq=17                      DROPPED
+  2.840s  device -> app  LOG_CHUNK seq=17  offset=2176   retry ok
+  2.850s  app -> device  ACK       seq=17                      DROPPED
+  2.940s  device -> app  LOG_CHUNK seq=17  offset=2176   retry DROPPED
+  3.040s  device -> app  LOG_CHUNK seq=17  offset=2176   retry DROPPED
+  3.140s  device -> app  LOG_CHUNK seq=17  offset=2176   retry DROPPED
+  3.240s  device -> app  LOG_CHUNK seq=17  offset=2176   retry ok
+  3.250s  app -> device  ACK       seq=17                      ok
+  3.260s  device -> app  LOG_CHUNK seq=18  offset=2304         ok
+  3.270s  app -> device  ACK       seq=18                      ok
+  3.280s  device -> app  LOG_CHUNK seq=19  offset=2432         ok
+  3.290s  app -> device  ACK       seq=19                      ok
+  3.300s  device -> app  LOG_CHUNK seq=20  offset=2560         DROPPED
+  3.400s  device -> app  LOG_CHUNK seq=20  offset=2560   retry ok
+  3.410s  app -> device  ACK       seq=20                      DROPPED
+  3.500s  device -> app  LOG_CHUNK seq=20  offset=2560   retry ok
+  3.510s  app -> device  ACK       seq=20                      ok
+  3.520s  device -> app  LOG_CHUNK seq=21  offset=2688         DROPPED
+  3.620s  device -> app  LOG_CHUNK seq=21  offset=2688   retry DROPPED
+  3.720s  device -> app  LOG_CHUNK seq=21  offset=2688   retry ok
+  3.730s  app -> device  ACK       seq=21                      DROPPED
+  3.820s  device -> app  LOG_CHUNK seq=21  offset=2688   retry ok
+  3.830s  app -> device  ACK       seq=21                      ok
+  3.840s  device -> app  LOG_CHUNK seq=22  offset=2816         ok
+  3.850s  app -> device  ACK       seq=22                      ok
+  3.860s  device -> app  LOG_CHUNK seq=23  offset=2944         ok
+  3.870s  app -> device  ACK       seq=23                      DROPPED
+  3.960s  device -> app  LOG_CHUNK seq=23  offset=2944   retry DROPPED
+  4.060s  device -> app  LOG_CHUNK seq=23  offset=2944   retry ok
+  4.070s  app -> device  ACK       seq=23                      DROPPED
+  4.160s  device -> app  LOG_CHUNK seq=23  offset=2944   retry ok
+  4.170s  app -> device  ACK       seq=23                      ok
+  4.180s  device -> app  LOG_CHUNK seq=24  offset=3072         DROPPED
+  4.280s  device -> app  LOG_CHUNK seq=24  offset=3072   retry ok
+  4.290s  app -> device  ACK       seq=24                      ok
+  4.300s  device -> app  LOG_CHUNK seq=25  offset=3200         ok
+  4.310s  app -> device  ACK       seq=25                      ok
+  4.320s  device -> app  LOG_CHUNK seq=26  offset=3328         ok
+  4.330s  app -> device  ACK       seq=26                      ok
+  4.340s  device -> app  LOG_CHUNK seq=27  offset=3456         ok
+  4.350s  app -> device  ACK       seq=27                      DROPPED
+  4.440s  device -> app  LOG_CHUNK seq=27  offset=3456   retry DROPPED
+  4.540s  device -> app  LOG_CHUNK seq=27  offset=3456   retry DROPPED
+  4.640s  device -> app  LOG_CHUNK seq=27  offset=3456   retry ok
+  4.650s  app -> device  ACK       seq=27                      ok
+  4.660s  device -> app  LOG_CHUNK seq=28  offset=3584         ok
+  4.670s  app -> device  ACK       seq=28                      ok
+  4.680s  device -> app  LOG_CHUNK seq=29  offset=3712         DROPPED
+  4.780s  device -> app  LOG_CHUNK seq=29  offset=3712   retry ok
+  4.790s  app -> device  ACK       seq=29                      ok
+  4.800s  device -> app  LOG_CHUNK seq=30  offset=3840         ok
+  4.810s  app -> device  ACK       seq=30                      ok
+  4.820s  device -> app  LOG_CHUNK seq=31  offset=3968         ok
+  4.830s  app -> device  ACK       seq=31                      ok
+
+result: 32/32 chunks delivered, each applied exactly once, data identical
+42 retransmissions; dropped: device -> app 26 of 74, app -> device 16 of 48
+duplicates at the app (re-ACKed, not applied): 16; simulated time 4.840 s
