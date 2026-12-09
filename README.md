@@ -66,7 +66,11 @@ flowchart LR
       tests and the unsigned build, the radio path was verified by hand on 2026-12-09 (MacBook,
       macOS 26.4 ↔ iPhone 15, iOS 26.7.3, nRF Connect: all 15 steps of the
       [manual script](sim-macos/README.md#manual-ble-test-owner-real-hardware))
-- [ ] iOS app: connection state machine, telemetry, commands
+- [x] iOS app: connection state machine, telemetry, commands; logic tested without a radio in
+      CI (C++ machine tests, a fake central, iPhone simulator), and on real hardware on
+      2026-12-09 by [hardware-in-the-loop UI tests](ios-app/README.md#hardware-in-the-loop-test)
+      on an iPhone 15 (iOS 26.7.3) against the macOS simulator: connect, live telemetry, a
+      threshold command, log download, and reconnect with backoff after the device app restarts
 - [ ] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART (Wokwi) and BLE (NimBLE)
 
 ## Build and test

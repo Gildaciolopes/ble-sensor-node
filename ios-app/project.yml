@@ -30,6 +30,23 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         MARKETING_VERSION: "0.7.0"
         CURRENT_PROJECT_VERSION: "1"
+  # Hardware-in-the-loop UI tests: run on a physical iPhone next to a Mac running sim-macos
+  # (scripts/hil-ios.sh). Not run in CI: the iOS Simulator has no Bluetooth.
+  BSNMonitorUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    dependencies:
+      - target: BSNMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.gildaciolopes.bsnmonitor.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BSNMonitor
 schemes:
   BSNMonitor:
     build:
@@ -37,3 +54,7 @@ schemes:
         BSNMonitor: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - BSNMonitorUITests

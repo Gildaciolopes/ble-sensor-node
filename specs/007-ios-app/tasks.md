@@ -52,3 +52,10 @@ changes), `swift test`, `make ios-test` (BSNKit tests on an iPhone simulator), `
 - [x] T004 `docs/architecture.md` (central layer, adapter, tests on simulator), README structure
   line (`ios-app/` no longer "planned"), README roadmap note (no tick until the owner's manual
   test); review gate; PR.
+
+## Phase 4: Hardware in the loop (added after the merge)
+
+- [x] T005 `ios-app/UITests/HardwareInTheLoopTests.swift` (connect + command + log; reconnect after
+  the Mac app restarts), `scripts/hil-ios.sh` / `make hil-ios`, accessibility identifiers in the
+  views; adapter fix: invalidated service → link lost (found by the first run). Run on the
+  owner's iPhone 15 on 2026-12-09: passing.

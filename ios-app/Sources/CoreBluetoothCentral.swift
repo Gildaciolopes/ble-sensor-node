@@ -200,6 +200,19 @@ extension CoreBluetoothCentral: CBPeripheralDelegate {
         }
     }
 
+    /// When the device app stops (for example sim-macos quits), the Mac keeps the BLE link up
+    /// and only removes the GATT service: no disconnect arrives. A removed service means the
+    /// device is gone, so drop the link and report it as lost.
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidated: [CBService]) {
+        MainActor.assumeIsolated {
+            guard peripheral === self.peripheral, invalidated.contains(where: { $0.uuid == serviceUUID })
+            else { return }
+            manager.cancelPeripheralConnection(peripheral)
+            resetLink()
+            onEvent?(.disconnected)
+        }
+    }
+
     nonisolated func peripheral(
         _ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?
     ) {
