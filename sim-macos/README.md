@@ -62,7 +62,7 @@ Report which rows passed, with the iOS and macOS versions, so the README can sta
 last manual verification.
 
 Last manual verification: **2026-12-09**, MacBook (Apple silicon, macOS 26.4) ↔ iPhone 15
-(iOS 26) with nRF Connect: all 15 rows passed. Observed ATT MTU 515; with 18 log records the
+(iOS 26.7.3) with nRF Connect: all 15 rows passed. Observed ATT MTU 515; with 18 log records the
 whole log (144 B) fit in one `LOG_CHUNK`.
 
 In nRF Connect the characteristics show only their UUIDs: telemetry `F85F4E06-…`, command

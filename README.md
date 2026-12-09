@@ -64,7 +64,7 @@ flowchart LR
 - [x] Linux CLI decoder (`bsn-decode`, golden-file tests on macOS and in Docker on Linux)
 - [x] macOS device simulator over real BLE (C API bridge to the C++ core); CI covers the Swift
       tests and the unsigned build, the radio path was verified by hand on 2026-12-09 (MacBook,
-      macOS 26.4 ↔ iPhone 15, iOS 26, nRF Connect: all 15 steps of the
+      macOS 26.4 ↔ iPhone 15, iOS 26.7.3, nRF Connect: all 15 steps of the
       [manual script](sim-macos/README.md#manual-ble-test-owner-real-hardware))
 - [ ] iOS app: connection state machine, telemetry, commands
 - [ ] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART (Wokwi) and BLE (NimBLE)
