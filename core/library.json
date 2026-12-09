@@ -1,0 +1,14 @@
+{
+  "name": "bsn-core",
+  "version": "0.1.0",
+  "description": "BLE Sensor Node protocol core: portable C++17, no I/O, no threads, no heap in the firmware build",
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "include",
+    "srcFilter": ["+<*>", "-<c_api.cpp>"],
+    "flags": ["-std=gnu++17", "-Wall", "-Wextra", "-Werror"]
+  }
+}

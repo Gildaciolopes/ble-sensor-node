@@ -1,0 +1,32 @@
+# wokwi-cli automation scenario for the UART (esp32dev) build.
+# Run by CI (job `wokwi`, push to main only) and locally with:
+#   wokwi-cli --scenario wokwi/scenario.yaml .      (from firmware/, needs WOKWI_CLI_TOKEN)
+name: BSN firmware smoke test
+version: 1
+author: BLE Sensor Node
+
+steps:
+  # Start with clean air, so the warm-up ends in MONITORING.
+  - set-control:
+      part-id: gas1
+      control: ppm
+      value: 0
+
+  # Boot, warm-up (10 s), then a decoded TELEMETRY line in MONITORING.
+  - wait-serial: 'TELEMETRY'
+  - wait-serial: 'state=MONITORING'
+
+  # CMD_SET_THRESHOLD seq=0 value=400ppm, typed as a hex line; the device answers with an ACK line.
+  - write-serial: "A50110000200900189B6\n"
+  - wait-serial: 'ACK seq=0'
+
+  # Gas to the maximum: the sensor machine enters ALARM and the buzzer pin (GPIO25) goes high.
+  - set-control:
+      part-id: gas1
+      control: ppm
+      value: 1000
+  - wait-serial: 'state=ALARM'
+  - expect-pin:
+      part-id: esp
+      pin: '25'
+      value: 1
