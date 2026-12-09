@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src firmware/lib firmware/test tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios
+.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios demo demo-gif
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -50,6 +50,14 @@ endif
 
 format:
 	$(CLANG_FORMAT) -i $(CPP_SOURCES)
+
+# Watch the 4 KB transfer survive 30% packet loss each way (deterministic, fixed seed).
+demo: build
+	$(BUILD_DIR)/tools/demo/bsn-faultdemo --speed 1
+
+# Re-record docs/media/fault-demo.gif (needs vhs: brew install vhs).
+demo-gif: build
+	vhs docs/media/fault-demo.tape
 
 firmware:
 	cd firmware && $(PIO) run -e esp32dev -e esp32dev-ble && $(PIO) test -e native

@@ -178,6 +178,8 @@ Reference result (`core/tests/transfer_test.cpp`, fixed seed, 10 ms link delay, 
 up to 12 retries): **4,096 bytes sent as 32 `LOG_CHUNK`s of 128 bytes over a link dropping 30% of
 packets in each direction arrive intact, each chunk applied exactly once, after 42
 retransmissions** (26 of 74 data packets and 16 of 48 ACKs lost; 4.84 s of simulated time).
+`bsn-faultdemo` (`tools/demo/`, `make demo`) replays this run and prints every packet, so the
+retransmissions can be watched; its full trace is a golden test.
 The same transfer also completes under mixed faults (10% drop, 10% duplicate, 10% reorder,
 5% bit corruption, five seeds), and a 300-frame transfer exercises the `SEQ` wrap.
 

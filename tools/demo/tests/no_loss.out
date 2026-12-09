@@ -1,0 +1,71 @@
+bsn-faultdemo: 4096 bytes as 32 LOG_CHUNKs of 128 B, device -> app
+link: 0% dropped each way, 10 ms delay; sender: 100 ms timeout, 12 retries; seed 0x24b000030
+
+  0.000s  device -> app  LOG_CHUNK seq=0   offset=0            ok
+  0.010s  app -> device  ACK       seq=0                       ok
+  0.020s  device -> app  LOG_CHUNK seq=1   offset=128          ok
+  0.030s  app -> device  ACK       seq=1                       ok
+  0.040s  device -> app  LOG_CHUNK seq=2   offset=256          ok
+  0.050s  app -> device  ACK       seq=2                       ok
+  0.060s  device -> app  LOG_CHUNK seq=3   offset=384          ok
+  0.070s  app -> device  ACK       seq=3                       ok
+  0.080s  device -> app  LOG_CHUNK seq=4   offset=512          ok
+  0.090s  app -> device  ACK       seq=4                       ok
+  0.100s  device -> app  LOG_CHUNK seq=5   offset=640          ok
+  0.110s  app -> device  ACK       seq=5                       ok
+  0.120s  device -> app  LOG_CHUNK seq=6   offset=768          ok
+  0.130s  app -> device  ACK       seq=6                       ok
+  0.140s  device -> app  LOG_CHUNK seq=7   offset=896          ok
+  0.150s  app -> device  ACK       seq=7                       ok
+  0.160s  device -> app  LOG_CHUNK seq=8   offset=1024         ok
+  0.170s  app -> device  ACK       seq=8                       ok
+  0.180s  device -> app  LOG_CHUNK seq=9   offset=1152         ok
+  0.190s  app -> device  ACK       seq=9                       ok
+  0.200s  device -> app  LOG_CHUNK seq=10  offset=1280         ok
+  0.210s  app -> device  ACK       seq=10                      ok
+  0.220s  device -> app  LOG_CHUNK seq=11  offset=1408         ok
+  0.230s  app -> device  ACK       seq=11                      ok
+  0.240s  device -> app  LOG_CHUNK seq=12  offset=1536         ok
+  0.250s  app -> device  ACK       seq=12                      ok
+  0.260s  device -> app  LOG_CHUNK seq=13  offset=1664         ok
+  0.270s  app -> device  ACK       seq=13                      ok
+  0.280s  device -> app  LOG_CHUNK seq=14  offset=1792         ok
+  0.290s  app -> device  ACK       seq=14                      ok
+  0.300s  device -> app  LOG_CHUNK seq=15  offset=1920         ok
+  0.310s  app -> device  ACK       seq=15                      ok
+  0.320s  device -> app  LOG_CHUNK seq=16  offset=2048         ok
+  0.330s  app -> device  ACK       seq=16                      ok
+  0.340s  device -> app  LOG_CHUNK seq=17  offset=2176         ok
+  0.350s  app -> device  ACK       seq=17                      ok
+  0.360s  device -> app  LOG_CHUNK seq=18  offset=2304         ok
+  0.370s  app -> device  ACK       seq=18                      ok
+  0.380s  device -> app  LOG_CHUNK seq=19  offset=2432         ok
+  0.390s  app -> device  ACK       seq=19                      ok
+  0.400s  device -> app  LOG_CHUNK seq=20  offset=2560         ok
+  0.410s  app -> device  ACK       seq=20                      ok
+  0.420s  device -> app  LOG_CHUNK seq=21  offset=2688         ok
+  0.430s  app -> device  ACK       seq=21                      ok
+  0.440s  device -> app  LOG_CHUNK seq=22  offset=2816         ok
+  0.450s  app -> device  ACK       seq=22                      ok
+  0.460s  device -> app  LOG_CHUNK seq=23  offset=2944         ok
+  0.470s  app -> device  ACK       seq=23                      ok
+  0.480s  device -> app  LOG_CHUNK seq=24  offset=3072         ok
+  0.490s  app -> device  ACK       seq=24                      ok
+  0.500s  device -> app  LOG_CHUNK seq=25  offset=3200         ok
+  0.510s  app -> device  ACK       seq=25                      ok
+  0.520s  device -> app  LOG_CHUNK seq=26  offset=3328         ok
+  0.530s  app -> device  ACK       seq=26                      ok
+  0.540s  device -> app  LOG_CHUNK seq=27  offset=3456         ok
+  0.550s  app -> device  ACK       seq=27                      ok
+  0.560s  device -> app  LOG_CHUNK seq=28  offset=3584         ok
+  0.570s  app -> device  ACK       seq=28                      ok
+  0.580s  device -> app  LOG_CHUNK seq=29  offset=3712         ok
+  0.590s  app -> device  ACK       seq=29                      ok
+  0.600s  device -> app  LOG_CHUNK seq=30  offset=3840         ok
+  0.610s  app -> device  ACK       seq=30                      ok
+  0.620s  device -> app  LOG_CHUNK seq=31  offset=3968         ok
+  0.630s  app -> device  ACK       seq=31                      ok
+
+result: 32/32 chunks delivered, each applied exactly once, data identical
+0 retransmissions; dropped: device -> app 0 of 32, app -> device 0 of 32
+duplicates at the app (re-ACKed, not applied): 0; simulated time 0.640 s
