@@ -7,6 +7,7 @@ namespace {
 constexpr std::uint8_t kMaxState = static_cast<std::uint8_t>(SensorState::Cooldown);
 constexpr std::uint8_t kMinReason = static_cast<std::uint8_t>(NackReason::BadCrc);
 constexpr std::uint8_t kMaxReason = static_cast<std::uint8_t>(NackReason::Busy);
+constexpr std::uint8_t kMaxAckResult = static_cast<std::uint8_t>(AckResult::Busy);
 constexpr std::size_t kLogChunkFixed = 4;
 
 void put_u16(std::uint8_t* p, std::uint16_t v) noexcept {
@@ -98,8 +99,10 @@ EncodeResult encode_message(const Message& msg, std::uint8_t seq, std::uint8_t* 
       break;
     }
     case MsgType::Ack:
+      if (static_cast<std::uint8_t>(msg.ack.result) > kMaxAckResult) return {EncodeStatus::InvalidValue, 0};
       payload[0] = msg.ack.acked_seq;
-      len = 1;
+      payload[1] = static_cast<std::uint8_t>(msg.ack.result);
+      len = 2;
       break;
     case MsgType::Nack:
       if (!reason_valid(msg.nack.reason)) return {EncodeStatus::InvalidValue, 0};
@@ -166,9 +169,10 @@ PayloadError decode_message(const FrameView& frame, Message& out) noexcept {
       return PayloadError::Ok;
     }
     case MsgType::Ack:
-      if (len != 1) return PayloadError::BadLength;
+      if (len != 2) return PayloadError::BadLength;
+      if (p[1] > kMaxAckResult) return PayloadError::InvalidValue;
       out.type = type;
-      out.ack = Ack{p[0]};
+      out.ack = Ack{p[0], static_cast<AckResult>(p[1])};
       return PayloadError::Ok;
     case MsgType::Nack:
       if (len != 2) return PayloadError::BadLength;

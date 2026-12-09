@@ -15,10 +15,49 @@ public struct DeviceStatus: Equatable, Sendable {
     public var fanOn: Bool
 }
 
+/// What the device did with a delivered command (the result byte of its ACK).
+public enum CommandResult: Equatable, Sendable {
+    case applied
+    case rejectedState  // not allowed in the current sensor state
+    case rejectedValue  // a value the device never accepts
+    case busy  // a log transfer is already running
+
+    public init?(code: UInt8) {
+        switch UInt32(code) {
+        case BSN_RESULT_OK: self = .applied
+        case BSN_RESULT_REJECTED_STATE: self = .rejectedState
+        case BSN_RESULT_REJECTED_VALUE: self = .rejectedValue
+        case BSN_RESULT_BUSY: self = .busy
+        default: return nil
+        }
+    }
+
+    public var text: String {
+        switch self {
+        case .applied: return "applied"
+        case .rejectedState: return "rejected: not allowed in this state"
+        case .rejectedValue: return "rejected: invalid value"
+        case .busy: return "rejected: busy"
+        }
+    }
+}
+
 public struct CommandOutcome: Equatable, Sendable {
     public var name: String
     public var seq: UInt8
     public var delivered: Bool
+    /// Set when `delivered`; nil when the retries ran out.
+    public var result: CommandResult?
+
+    public init(name: String, seq: UInt8, delivered: Bool, result: CommandResult?) {
+        self.name = name
+        self.seq = seq
+        self.delivered = delivered
+        self.result = result
+    }
+
+    /// "applied", "rejected: …" or "failed" (not delivered).
+    public var text: String { delivered ? (result?.text ?? "delivered") : "failed" }
 }
 
 public struct LogEntry: Equatable, Sendable {
@@ -46,8 +85,9 @@ public enum ClientLogResult: Equatable, Sendable {
 public final class SensorClient {
     public var onTelemetry: ((Telemetry) -> Void)?
     public var onStatus: ((DeviceStatus) -> Void)?
-    /// `seq` of the command and whether it was delivered (also fires for the log request).
-    public var onOutcome: ((UInt8, Bool) -> Void)?
+    /// `seq` of the command, whether it was delivered, and the device's result when delivered
+    /// (also fires for the log request).
+    public var onOutcome: ((UInt8, Bool, CommandResult?) -> Void)?
     public var onLog: ((ClientLogResult) -> Void)?
 
     private var client: OpaquePointer?
@@ -88,9 +128,10 @@ public final class SensorClient {
                 DeviceStatus(
                     firmware: "\(fw >> 8).\(fw & 0xFF)", thresholdPpm: threshold, fanOn: fan))
         }
-        cb.on_command_outcome = { ctx, seq, delivered in
+        cb.on_command_outcome = { ctx, seq, delivered, result in
             guard let ctx else { return }
-            Unmanaged<SensorClient>.fromOpaque(ctx).takeUnretainedValue().onOutcome?(seq, delivered)
+            Unmanaged<SensorClient>.fromOpaque(ctx).takeUnretainedValue().onOutcome?(
+                seq, delivered, delivered ? CommandResult(code: result) : nil)
         }
         cb.on_log = { ctx, result, data, len in
             guard let ctx else { return }

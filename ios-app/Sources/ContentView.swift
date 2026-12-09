@@ -117,6 +117,7 @@ struct ContentView: View {
                 .accessibilityIdentifier("btn.sendThreshold")
                 .disabled(!canCommand)
             Button("Fan on") { controller.setFan(true) }
+                .accessibilityIdentifier("btn.fanOn")
                 .disabled(!canCommand)
             Button("Silence alarm") { controller.silenceAlarm() }
                 .disabled(!canCommand)
@@ -125,7 +126,7 @@ struct ContentView: View {
             }
             if let o = controller.lastOutcome {
                 LabeledContent("Last command") {
-                    Text("\(o.name): \(o.delivered ? "delivered" : "failed")")
+                    Text("\(o.name): \(o.text)")
                         .accessibilityIdentifier("cmd.outcome")
                 }
             }

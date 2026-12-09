@@ -88,22 +88,25 @@ void SensorMachine::update(std::uint16_t ppm) noexcept {
 
 void SensorMachine::tick() noexcept { evaluate_timers(); }
 
-CommandResult SensorMachine::reject() noexcept {
+CommandResult SensorMachine::reject(CommandResult why) noexcept {
   ++rejected_;
-  return CommandResult::Rejected;
+  return why;
 }
 
 CommandResult SensorMachine::set_threshold(std::uint16_t ppm) noexcept {
   if (ppm <= cfg_.hysteresis_ppm) {
-    return reject();
+    return reject(CommandResult::RejectedValue);
   }
   threshold_ = ppm;
   return CommandResult::Accepted;
 }
 
 CommandResult SensorMachine::fan(bool on) noexcept {
-  if (!on || state_ != SensorState::Alarm) {
-    return reject();
+  if (!on) {
+    return reject(CommandResult::RejectedValue);
+  }
+  if (state_ != SensorState::Alarm) {
+    return reject(CommandResult::RejectedState);
   }
   transition(SensorState::Venting);
   return CommandResult::Accepted;
@@ -111,7 +114,7 @@ CommandResult SensorMachine::fan(bool on) noexcept {
 
 CommandResult SensorMachine::silence_alarm() noexcept {
   if (state_ != SensorState::Alarm) {
-    return reject();
+    return reject(CommandResult::RejectedState);
   }
   silenced_ = true;
   return CommandResult::Accepted;

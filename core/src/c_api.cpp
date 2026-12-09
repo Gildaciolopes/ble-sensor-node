@@ -145,7 +145,7 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
   }
 
  private:
-  void on_message(std::uint8_t seq, const bsn::Message& msg) override {
+  bsn::AckResult on_message(std::uint8_t seq, const bsn::Message& msg) override {
     switch (msg.type) {
       case bsn::MsgType::Telemetry:
         if (cb.on_telemetry != nullptr) {
@@ -178,12 +178,18 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
       default:
         break;
     }
+    return bsn::AckResult::Ok;
   }
 
   void on_outcome(std::uint8_t seq, bsn::TransferOutcome outcome) override {
     const bool delivered = outcome == bsn::TransferOutcome::Delivered;
-    if (cb.on_command_outcome != nullptr) cb.on_command_outcome(cb.ctx, seq, delivered);
-    if (!delivered && log_pending && seq == log_seq) finish_log(BSN_LOG_FAILED);
+    const auto result = delivered ? endpoint.sender().last_result() : bsn::AckResult::Ok;
+    if (cb.on_command_outcome != nullptr) {
+      cb.on_command_outcome(cb.ctx, seq, delivered, static_cast<std::uint8_t>(result));
+    }
+    // A failed or refused (BUSY) log request will never be answered with chunks.
+    if ((!delivered || result != bsn::AckResult::Ok) && log_pending && seq == log_seq)
+      finish_log(BSN_LOG_FAILED);
   }
 };
 
@@ -193,7 +199,7 @@ struct bsn_conn {
 
 extern "C" {
 
-const char* bsn_version(void) { return "0.6.0"; }
+const char* bsn_version(void) { return "0.7.0"; }
 
 uint16_t bsn_crc16(const uint8_t* data, size_t len) {
   if (data == nullptr) return bsn::kCrc16Init;
@@ -465,6 +471,11 @@ const char* bsn_sensor_state_name(uint8_t state) {
     default:
       return "?";
   }
+}
+
+const char* bsn_ack_result_name(uint8_t result) {
+  if (result > static_cast<std::uint8_t>(bsn::AckResult::Busy)) return "?";
+  return bsn::ack_result_name(static_cast<bsn::AckResult>(result));
 }
 
 }  // extern "C"

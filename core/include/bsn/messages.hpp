@@ -34,6 +34,7 @@ struct LogChunk {
 };
 struct Ack {
   std::uint8_t acked_seq;
+  AckResult result;
 };
 struct Nack {
   std::uint8_t nacked_seq;
@@ -110,10 +111,10 @@ inline Message make_log_chunk(std::uint16_t total_len, std::uint16_t offset, con
   m.log_chunk = LogChunk{total_len, offset, data, data_len};
   return m;
 }
-inline Message make_ack(std::uint8_t acked_seq) noexcept {
+inline Message make_ack(std::uint8_t acked_seq, AckResult result = AckResult::Ok) noexcept {
   Message m{};
   m.type = MsgType::Ack;
-  m.ack = Ack{acked_seq};
+  m.ack = Ack{acked_seq, result};
   return m;
 }
 inline Message make_nack(std::uint8_t nacked_seq, NackReason reason) noexcept {

@@ -73,6 +73,24 @@ const char* state_name(SensorState s) noexcept {
   return "?";
 }
 
+}  // namespace
+
+const char* ack_result_name(AckResult r) noexcept {
+  switch (r) {
+    case AckResult::Ok:
+      return "OK";
+    case AckResult::RejectedState:
+      return "REJECTED_STATE";
+    case AckResult::RejectedValue:
+      return "REJECTED_VALUE";
+    case AckResult::Busy:
+      return "BUSY";
+  }
+  return "?";
+}
+
+namespace {
+
 const char* nack_reason_name(NackReason r) noexcept {
   switch (r) {
     case NackReason::BadCrc:
@@ -208,6 +226,7 @@ std::size_t format_frame(const FrameView& frame, char* out, std::size_t cap) noe
       break;
     case MsgType::Ack:
       field(a, "acked", m.ack.acked_seq);
+      field_text(a, "result", ack_result_name(m.ack.result));
       break;
     case MsgType::Nack:
       field(a, "nacked", m.nack.nacked_seq);

@@ -83,7 +83,16 @@ TEST(Format, LogChunkLowNibblesKeepLeadingZero) {
             "LOG_CHUNK seq=2 total=4 offset=0 len=4 data=0ABC0DEF crc=OK");
 }
 
-TEST(Format, Ack) { EXPECT_EQ(format("A5 01 7E 29 01 00 0C 1B AB"), "ACK seq=41 acked=12 crc=OK"); }
+TEST(Format, Ack) {
+  EXPECT_EQ(format("A5 01 7E 29 02 00 0C 00 5D 84"), "ACK seq=41 acked=12 result=OK crc=OK");
+}
+
+TEST(Format, EveryAckResult) {
+  EXPECT_EQ(format_raw(0x7E, 1, "01 01"), "ACK seq=1 acked=1 result=REJECTED_STATE crc=OK");
+  EXPECT_EQ(format_raw(0x7E, 1, "01 02"), "ACK seq=1 acked=1 result=REJECTED_VALUE crc=OK");
+  EXPECT_EQ(format_raw(0x7E, 1, "01 03"), "ACK seq=1 acked=1 result=BUSY crc=OK");
+  EXPECT_STREQ(bsn::ack_result_name(static_cast<bsn::AckResult>(9)), "?");
+}
 
 TEST(Format, Nack) {
   EXPECT_EQ(format("A5 01 7F 29 02 00 0C 01 DC D1"), "NACK seq=41 nacked=12 reason=BAD_CRC crc=OK");

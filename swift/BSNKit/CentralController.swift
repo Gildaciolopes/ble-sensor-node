@@ -23,6 +23,7 @@ import Foundation
     private var peripheralID: UUID?
     private var pendingCommand: (seq: UInt8, name: String)?
     private var logSeq: UInt8?
+    private var logRefusedBusy = false  // the device ACKed the log request with BUSY
     /// Bytes that arrive while a client call is running (a client write can be answered
     /// synchronously). Fed to the client after that call returns, never re-entrantly.
     private var inboundQueue: [[UInt8]] = []
@@ -45,7 +46,9 @@ import Foundation
             })
         client.onTelemetry = { [unowned self] in self.telemetry = $0 }
         client.onStatus = { [unowned self] in self.status = $0 }
-        client.onOutcome = { [unowned self] seq, delivered in self.handleOutcome(seq, delivered) }
+        client.onOutcome = { [unowned self] seq, delivered, result in
+            self.handleOutcome(seq, delivered, result)
+        }
         client.onLog = { [unowned self] in self.handleLog($0) }
         central.onEvent = { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
@@ -86,6 +89,7 @@ import Foundation
         } then: {
             guard let seq else { return }
             logSeq = seq
+            logRefusedBusy = false
             logRecords = []
             logState = .downloading
         }
@@ -206,12 +210,15 @@ import Foundation
         inClient = false
     }
 
-    private func handleOutcome(_ seq: UInt8, _ delivered: Bool) {
-        if seq == logSeq { return }  // the log request: `handleLog` reports the result
+    private func handleOutcome(_ seq: UInt8, _ delivered: Bool, _ result: CommandResult?) {
+        if seq == logSeq {  // the log request: `handleLog` reports the result
+            logRefusedBusy = result == .busy
+            return
+        }
         guard let pending = pendingCommand, pending.seq == seq else { return }
         pendingCommand = nil
         commandInFlight = nil
-        lastOutcome = CommandOutcome(name: pending.name, seq: seq, delivered: delivered)
+        lastOutcome = CommandOutcome(name: pending.name, seq: seq, delivered: delivered, result: result)
         if delivered { central.read(GATT.status) }
     }
 
@@ -222,7 +229,7 @@ import Foundation
             logRecords = entries
             logState = .done(count: entries.count)
         case .tooLarge: logState = .failed("log too large")
-        case .failed: logState = .failed("transfer failed")
+        case .failed: logState = .failed(logRefusedBusy ? "device busy" : "transfer failed")
         }
     }
 }

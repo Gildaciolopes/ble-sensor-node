@@ -50,24 +50,36 @@ void DeviceNode::on_disconnect() noexcept {
   endpoint_.reset();
 }
 
-void DeviceNode::on_message(std::uint8_t /*seq*/, const Message& msg) {
+namespace {
+AckResult to_ack_result(CommandResult r) noexcept {
+  switch (r) {
+    case CommandResult::Accepted:
+      return AckResult::Ok;
+    case CommandResult::RejectedState:
+      return AckResult::RejectedState;
+    case CommandResult::RejectedValue:
+      return AckResult::RejectedValue;
+  }
+  return AckResult::RejectedValue;
+}
+}  // namespace
+
+AckResult DeviceNode::on_message(std::uint8_t /*seq*/, const Message& msg) {
   switch (msg.type) {
     case MsgType::CmdSetThreshold:
-      static_cast<void>(sensor_.set_threshold(msg.set_threshold.threshold_ppm));
-      break;
+      return to_ack_result(sensor_.set_threshold(msg.set_threshold.threshold_ppm));
     case MsgType::CmdFan:
-      static_cast<void>(sensor_.fan(msg.fan.on));
-      break;
+      return to_ack_result(sensor_.fan(msg.fan.on));
     case MsgType::CmdSilenceAlarm:
-      static_cast<void>(sensor_.silence_alarm());
-      break;
+      return to_ack_result(sensor_.silence_alarm());
     case MsgType::CmdGetLog:
       if (!log_sender_.start(log_, att_mtu_)) {
         ++rejected_get_log_;
+        return AckResult::Busy;
       }
-      break;
+      return AckResult::Ok;
     default:
-      break;
+      return AckResult::Ok;  // the device ignores the result of the app's LOG_CHUNK ACKs
   }
 }
 

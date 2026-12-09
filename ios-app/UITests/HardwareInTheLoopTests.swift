@@ -44,10 +44,16 @@ final class HardwareInTheLoopTests: XCTestCase {
         let increment = app.steppers["ctl.threshold"].buttons.element(boundBy: 1)
         for _ in 0..<taps { increment.tap() }
         app.buttons["btn.sendThreshold"].tap()
-        waitFor(app.staticTexts["cmd.outcome"], labelContains: "delivered", timeout: 10)
+        waitFor(app.staticTexts["cmd.outcome"], labelContains: "applied", timeout: 10)
         reveal(app.staticTexts["status.threshold"])
         waitFor(app.staticTexts["status.threshold"], labelIs: expected, timeout: 10)
-        mark("threshold \(before) -> \(expected) delivered")
+        mark("threshold \(before) -> \(expected) applied")
+
+        // MONITORING (no leak on the Mac): the device refuses Fan on, and the ACK says so.
+        reveal(app.buttons["btn.fanOn"])
+        app.buttons["btn.fanOn"].tap()
+        waitFor(app.staticTexts["cmd.outcome"], labelContains: "rejected: not allowed in this state", timeout: 10)
+        mark("fan on refused: \(value(app.staticTexts["cmd.outcome"]))")
 
         reveal(app.buttons["btn.downloadLog"])
         app.buttons["btn.downloadLog"].tap()

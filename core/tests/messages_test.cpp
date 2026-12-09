@@ -44,7 +44,7 @@ bool same(const Message& a, const Message& b) {
       return true;
     }
     case MsgType::Ack:
-      return a.ack.acked_seq == b.ack.acked_seq;
+      return a.ack.acked_seq == b.ack.acked_seq && a.ack.result == b.ack.result;
     case MsgType::Nack:
       return a.nack.nacked_seq == b.nack.nacked_seq && a.nack.reason == b.nack.reason;
   }
@@ -76,7 +76,10 @@ std::vector<Vector> vectors() {
       {"get_log", bsn::make_get_log(), 255, "A5 01 13 FF 00 00 45 F4"},
       {"log_chunk", bsn::make_log_chunk(10, 4, kChunkData, 4), 7,
        "A5 01 20 07 08 00 0A 00 04 00 DE AD BE EF B3 33"},
-      {"ack", bsn::make_ack(12), 41, "A5 01 7E 29 01 00 0C 1B AB"},
+      {"ack", bsn::make_ack(12), 41, "A5 01 7E 29 02 00 0C 00 5D 84"},
+      {"ack_rejected_state", bsn::make_ack(12, bsn::AckResult::RejectedState), 41,
+       "A5 01 7E 29 02 00 0C 01 7C 94"},
+      {"ack_busy", bsn::make_ack(12, bsn::AckResult::Busy), 41, "A5 01 7E 29 02 00 0C 03 3E B4"},
       {"nack", bsn::make_nack(12, NackReason::BadCrc), 41, "A5 01 7F 29 02 00 0C 01 DC D1"},
   };
 }
@@ -134,7 +137,8 @@ TEST(Messages, WrongLengthIsBadLength) {
       {0x20, ""},
       {0x20, "0A 00 04"},
       {0x7E, ""},
-      {0x7E, "0C 00"},
+      {0x7E, "0C"},
+      {0x7E, "0C 00 00"},
       {0x7F, "0C"},
       {0x7F, "0C 01 00"},
   };
@@ -154,6 +158,8 @@ TEST(Messages, InvalidValuesRejectedOnDecode) {
       {0x01, "B4 00 05 15 0E 00 00"},     // state = 5
       {0x02, "00 01 5E 01 02"},           // fan_on = 2
       {0x11, "02"},                       // on = 2
+      {0x7E, "0C 04"},                    // ACK result 4
+      {0x7E, "0C FF"},                    // ACK result 255
       {0x7F, "0C 00"},                    // reason 0
       {0x7F, "0C 06"},                    // reason 6
       {0x20, "0A 00 08 00 01 02 03 04"},  // offset 8 + 4 > 10
@@ -203,6 +209,7 @@ TEST(Messages, EncodeRejectsInvalidValues) {
   EXPECT_EQ(enc(bsn::make_telemetry(1, static_cast<SensorState>(5), 1)).status, EncodeStatus::InvalidValue);
   EXPECT_EQ(enc(bsn::make_nack(1, static_cast<NackReason>(0))).status, EncodeStatus::InvalidValue);
   EXPECT_EQ(enc(bsn::make_nack(1, static_cast<NackReason>(6))).status, EncodeStatus::InvalidValue);
+  EXPECT_EQ(enc(bsn::make_ack(1, static_cast<bsn::AckResult>(4))).status, EncodeStatus::InvalidValue);
   EXPECT_EQ(enc(bsn::make_log_chunk(10, 8, kChunkData, 4)).status, EncodeStatus::InvalidValue);
   EXPECT_EQ(enc(bsn::make_log_chunk(10, 0, nullptr, 4)).status, EncodeStatus::InvalidValue);
 

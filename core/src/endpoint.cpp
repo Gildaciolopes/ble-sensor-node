@@ -35,6 +35,7 @@ void Endpoint::link_lost() noexcept { sender_.link_lost(); }
 void Endpoint::reset() noexcept {
   have_last_ = false;
   last_seq_ = 0;
+  last_result_ = AckResult::Ok;
   unrel_seq_ = 0;
   parser_.reset();
   sender_.reset();
@@ -52,13 +53,13 @@ void Endpoint::on_frame(const FrameView& frame) {
     }
     switch (msg.type) {
       case MsgType::Ack:
-        sender_.on_ack(msg.ack.acked_seq);
+        sender_.on_ack(msg.ack.acked_seq, msg.ack.result);
         break;
       case MsgType::Nack:
         sender_.on_nack(msg.nack.nacked_seq, msg.nack.reason);
         break;
       default:
-        handler_.on_message(frame.seq, msg);
+        static_cast<void>(handler_.on_message(frame.seq, msg));
         break;
     }
     return;
@@ -77,16 +78,18 @@ void Endpoint::receive_reliable(const FrameView& frame) noexcept {
 
   if (have_last_ && static_cast<std::uint8_t>(last_seq_ - frame.seq) <= kMaxBehind) {
     ++rx_stats_.duplicates;
-    send_control(make_ack(frame.seq), frame.seq);
+    send_control(make_ack(frame.seq, last_result_), frame.seq);
     return;
   }
 
-  // State first, so a handler that re-enters the endpoint sees a consistent receiver.
+  // State first, so a handler that re-enters the endpoint sees a consistent receiver. The handler
+  // runs before the ACK because the ACK carries its result; handlers never write to the transport.
   have_last_ = true;
   last_seq_ = frame.seq;
+  last_result_ = AckResult::Ok;
   ++rx_stats_.applied;
-  send_control(make_ack(frame.seq), frame.seq);
-  handler_.on_message(frame.seq, msg);
+  last_result_ = handler_.on_message(frame.seq, msg);
+  send_control(make_ack(frame.seq, last_result_), frame.seq);
 }
 
 void Endpoint::send_control(const Message& msg, std::uint8_t seq) noexcept {

@@ -14,7 +14,9 @@ namespace bsn {
 /// Receives each application message exactly once.
 class MessageHandler {
  public:
-  virtual void on_message(std::uint8_t seq, const Message& msg) = 0;
+  /// For a reliable frame the returned result goes back in its ACK (and again in the ACK of any
+  /// duplicate); it is ignored for TELEMETRY and STATUS. Must not write to the transport.
+  virtual AckResult on_message(std::uint8_t seq, const Message& msg) = 0;
 
  protected:
   ~MessageHandler() = default;
@@ -60,8 +62,9 @@ class Endpoint final : private FrameSink {
   FrameParser parser_;
   ReceiverStats rx_stats_{};
   bool have_last_ = false;
-  std::uint8_t last_seq_ = 0;   // last accepted reliable SEQ (valid when have_last_)
-  std::uint8_t unrel_seq_ = 0;  // rolling SEQ for TELEMETRY / STATUS
+  std::uint8_t last_seq_ = 0;              // last accepted reliable SEQ (valid when have_last_)
+  AckResult last_result_ = AckResult::Ok;  // handler result for last_seq_, repeated to duplicates
+  std::uint8_t unrel_seq_ = 0;             // rolling SEQ for TELEMETRY / STATUS
 };
 
 }  // namespace bsn

@@ -238,7 +238,7 @@ TEST(Sensor, ThresholdChangeAppliesFromNextUpdate) {
 
 TEST(Sensor, ThresholdAboveHysteresisBoundary) {
   Fixture f;
-  EXPECT_EQ(f.m().set_threshold(50), CommandResult::Rejected);
+  EXPECT_EQ(f.m().set_threshold(50), CommandResult::RejectedValue);
   EXPECT_EQ(f.m().threshold(), 300U);
   EXPECT_EQ(f.m().set_threshold(51), CommandResult::Accepted);
   EXPECT_EQ(f.m().threshold(), 51U);
@@ -279,7 +279,7 @@ TEST(Sensor, RestartReturnsToIdleAndWarmsUpAgain) {
   Fixture f;
   f.to_venting();
   ASSERT_EQ(f.m().set_threshold(400), CommandResult::Accepted);
-  EXPECT_EQ(f.m().fan(false), CommandResult::Rejected);
+  EXPECT_EQ(f.m().fan(false), CommandResult::RejectedValue);
   const std::size_t logged = f.log.size();
   f.advance(500);
   f.m().restart();
@@ -373,21 +373,21 @@ CommandResult apply(SensorMachine& m, Cmd c) {
     case Cmd::Silence:
       return m.silence_alarm();
   }
-  return CommandResult::Rejected;
+  return CommandResult::RejectedValue;
 }
 
-bool should_accept(SensorState s, Cmd c) {
+CommandResult expected_result(SensorState s, Cmd c) {
   switch (c) {
     case Cmd::ThresholdValid:
-      return true;
+      return CommandResult::Accepted;
     case Cmd::FanOn:
     case Cmd::Silence:
-      return s == SensorState::Alarm;
+      return s == SensorState::Alarm ? CommandResult::Accepted : CommandResult::RejectedState;
     case Cmd::ThresholdTooLow:
     case Cmd::FanOff:
-      return false;
+      return CommandResult::RejectedValue;
   }
-  return false;
+  return CommandResult::RejectedValue;
 }
 
 TEST(Sensor, CommandAcceptanceTableForEveryStateAndCommand) {
@@ -410,11 +410,11 @@ TEST(Sensor, CommandAcceptanceTableForEveryStateAndCommand) {
 
       const CommandResult r = apply(f.m(), c);
 
-      if (should_accept(s, c)) {
-        EXPECT_EQ(r, CommandResult::Accepted);
+      const CommandResult want = expected_result(s, c);
+      EXPECT_EQ(r, want);
+      if (want == CommandResult::Accepted) {
         EXPECT_EQ(f.m().rejected_commands(), rejected);
       } else {
-        EXPECT_EQ(r, CommandResult::Rejected);
         EXPECT_EQ(f.m().rejected_commands(), rejected + 1U);
         EXPECT_EQ(f.m().state(), s);
         EXPECT_EQ(f.m().buzzer_on(), buzzer);

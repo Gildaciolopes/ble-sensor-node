@@ -102,9 +102,10 @@ TEST(DeviceTelemetry, CarriesMachineValues) {
   bool got = false;
   struct H final : bsn::MessageHandler {
     H(bsn::Message& m, bool& g) : msg(m), got(g) {}
-    void on_message(std::uint8_t /*seq*/, const bsn::Message& m) override {
+    bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& m) override {
       msg = m;
       got = true;
+      return bsn::AckResult::Ok;
     }
     bsn::Message& msg;
     bool& got;
@@ -169,7 +170,10 @@ TEST(DeviceCommands, SendStatusReportsVersionThresholdAndFan) {
   bsn::Message last{};
   struct H final : bsn::MessageHandler {
     explicit H(bsn::Message& m) : msg(m) {}
-    void on_message(std::uint8_t /*seq*/, const bsn::Message& m) override { msg = m; }
+    bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& m) override {
+      msg = m;
+      return bsn::AckResult::Ok;
+    }
     bsn::Message& msg;
   } handler(last);
   struct L final : bsn::SenderListener {
@@ -228,13 +232,14 @@ TEST(DeviceLog, DisconnectMidTransferAbortsAndNewGetLogWorks) {
 
 struct AppSide final : bsn::MessageHandler {
   explicit AppSide(LogReceiver& r) : receiver(r) {}
-  void on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
     if (msg.type == bsn::MsgType::LogChunk) {
       static_cast<void>(receiver.on_chunk(msg.log_chunk));
     } else if (msg.type == bsn::MsgType::Telemetry) {
       telemetry = msg.telemetry;
       ++telemetry_count;
     }
+    return bsn::AckResult::Ok;
   }
   LogReceiver& receiver;
   bsn::Telemetry telemetry{0, SensorState::Idle, 0};
@@ -334,6 +339,143 @@ TEST(DeviceScenario, FullCycleOverLossyLink) {
   EXPECT_EQ(device.log_sender().transfers_completed(), 1U);
   EXPECT_EQ(device.log_sender().transfers_failed(), 0U);
   EXPECT_EQ(device.rejected_get_log(), 0U);
+}
+
+// ---------------------------------------------------------------- ACK result (F8)
+
+/// Records the result of every ACK the device writes.
+class AckRecorder final : public bsn::Transport {
+ public:
+  bool write(const std::uint8_t* data, std::size_t len) noexcept override {
+    bsn::FrameView v{};
+    bsn::Message m{};
+    if (bsn::decode_frame(data, len, v) == bsn::DecodeStatus::Ok &&
+        bsn::decode_message(v, m) == bsn::PayloadError::Ok && m.type == bsn::MsgType::Ack) {
+      results.push_back(m.ack.result);
+    }
+    return true;
+  }
+  std::vector<bsn::AckResult> results;
+};
+
+TEST(DeviceAckResult, EachCommandReportsWhatTheMachineDid) {
+  FakeClock clock;
+  AckRecorder tx;
+  DeviceNode d(tx, clock, short_config());
+  run_device(d, clock, 1'000);
+  ASSERT_EQ(d.sensor().state(), SensorState::Monitoring);
+
+  feed(d, bsn::make_fan(true), 0);          // not in ALARM
+  feed(d, bsn::make_silence_alarm(), 1);    // not in ALARM
+  feed(d, bsn::make_fan(false), 2);         // never accepted
+  feed(d, bsn::make_set_threshold(50), 3);  // == hysteresis
+  feed(d, bsn::make_set_threshold(400), 4);
+  d.set_reading(500);
+  ASSERT_EQ(d.sensor().state(), SensorState::Alarm);
+  feed(d, bsn::make_silence_alarm(), 5);
+  feed(d, bsn::make_fan(true), 6);
+  EXPECT_EQ(d.sensor().state(), SensorState::Venting);
+
+  const std::vector<bsn::AckResult> want{bsn::AckResult::RejectedState,
+                                         bsn::AckResult::RejectedState,
+                                         bsn::AckResult::RejectedValue,
+                                         bsn::AckResult::RejectedValue,
+                                         bsn::AckResult::Ok,
+                                         bsn::AckResult::Ok,
+                                         bsn::AckResult::Ok};
+  EXPECT_EQ(tx.results, want);
+}
+
+TEST(DeviceAckResult, GetLogWhileActiveIsBusy) {
+  FakeClock clock;
+  AckRecorder tx;
+  DeviceNode d(tx, clock, short_config());
+  d.set_att_mtu(23);
+  feed(d, bsn::make_get_log(), 0);
+  feed(d, bsn::make_get_log(), 1);
+  const std::vector<bsn::AckResult> want{bsn::AckResult::Ok, bsn::AckResult::Busy};
+  EXPECT_EQ(tx.results, want);
+}
+
+TEST(DeviceAckResult, DuplicateOfARejectedCommandRepeatsTheResultWithoutReapplying) {
+  FakeClock clock;
+  AckRecorder tx;
+  DeviceNode d(tx, clock, short_config());
+  run_device(d, clock, 1'000);
+  feed(d, bsn::make_fan(true), 0);  // MONITORING: rejected
+  d.set_reading(500);
+  ASSERT_EQ(d.sensor().state(), SensorState::Alarm);
+  feed(d, bsn::make_fan(true), 0);  // retransmission after a lost ACK: now ALARM, but a duplicate
+  EXPECT_EQ(d.sensor().state(), SensorState::Alarm);  // not applied
+  EXPECT_EQ(d.sensor().rejected_commands(), 1U);
+  const std::vector<bsn::AckResult> want{bsn::AckResult::RejectedState, bsn::AckResult::RejectedState};
+  EXPECT_EQ(tx.results, want);
+}
+
+struct ResultLog final : bsn::SenderListener {
+  explicit ResultLog(const bsn::Endpoint*& ep) : endpoint(ep) {}
+  void on_outcome(std::uint8_t /*seq*/, bsn::TransferOutcome o) override {
+    delivered.push_back(o == bsn::TransferOutcome::Delivered);
+    results.push_back(endpoint->sender().last_result());
+  }
+  const bsn::Endpoint*& endpoint;
+  std::vector<bool> delivered;
+  std::vector<bsn::AckResult> results;
+};
+
+struct IgnoreApp final : bsn::MessageHandler {
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& /*msg*/) override {
+    return bsn::AckResult::Ok;
+  }
+};
+
+TEST(DeviceAckResult, OutcomesMatchTheDeviceOverALossyLink) {
+  FaultConfig lossy;
+  lossy.drop_ppm = 300'000;  // 30% each way
+  lossy.duplicate_ppm = 100'000;
+  lossy.delay_ms = 10;
+  for (std::uint64_t seed = 1; seed <= 5; ++seed) {
+    SCOPED_TRACE(testing::Message() << "seed " << seed);
+    FakeClock clock;
+    FaultyLink link(seed, clock, lossy, lossy);
+    DeviceNode device(link.side_a(), clock, short_config());
+    const bsn::Endpoint* app_ptr = nullptr;
+    ResultLog log(app_ptr);
+    IgnoreApp handler;
+    bsn::ReliableConfig cfg;
+    cfg.timeout_ms = 100;
+    cfg.max_retries = 12;
+    bsn::Endpoint app(link.side_b(), clock, handler, log, cfg);
+    app_ptr = &app;
+
+    const auto step = [&](std::uint32_t ms) {
+      for (std::uint32_t i = 0; i < ms; ++i) {
+        clock.advance(1);
+        link.deliver([&](const std::uint8_t* p, std::size_t n) { device.on_bytes(p, n); },
+                     [&](const std::uint8_t* p, std::size_t n) { app.on_bytes(p, n); });
+        device.poll();
+        app.poll();
+      }
+    };
+    const auto send = [&](const bsn::Message& m) {
+      ASSERT_EQ(app.send_reliable(m), bsn::SendResult::Ok);
+      while (app.sender().state() != bsn::SenderState::Idle) step(1);
+    };
+    step(1'000);  // warm-up: MONITORING
+    send(bsn::make_fan(true));
+    send(bsn::make_set_threshold(20));
+    send(bsn::make_set_threshold(400));
+    device.set_reading(500);
+    send(bsn::make_fan(true));
+
+    const std::vector<bool> all_delivered(4, true);
+    const std::vector<bsn::AckResult> want{bsn::AckResult::RejectedState, bsn::AckResult::RejectedValue,
+                                           bsn::AckResult::Ok, bsn::AckResult::Ok};
+    EXPECT_EQ(log.delivered, all_delivered);
+    EXPECT_EQ(log.results, want);
+    EXPECT_EQ(device.sensor().state(), SensorState::Venting);
+    EXPECT_EQ(device.sensor().rejected_commands(), 2U);  // each rejection counted once
+  }
 }
 
 }  // namespace

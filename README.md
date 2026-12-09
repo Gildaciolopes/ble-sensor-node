@@ -82,6 +82,9 @@ flowchart LR
 - [x] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART, checked in the Wokwi simulator
       by a CI scenario (hex command → ACK, MONITORING → ALARM with the buzzer pin high → VENTING
       with the fan pin high); helpers host-tested with `pio test -e native`
+- [x] Command result in the ACK (protocol draft 0.2): the app shows whether the device applied a
+      command or refused it (wrong state, invalid value, busy), also after a lost ACK; covered by
+      core, C API and Swift tests and by the Wokwi scenario (`result=REJECTED_STATE`)
 - [ ] ESP32 over BLE (NimBLE): **build-only, não testado em hardware** (compiles in CI; no board)
 
 ## Build and test

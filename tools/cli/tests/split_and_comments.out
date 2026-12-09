@@ -1,3 +1,3 @@
 CMD SET_THRESHOLD seq=12 value=350ppm crc=OK
 CMD FAN seq=13 on=1 crc=OK
-ACK seq=41 acked=12 crc=OK
+ACK seq=41 acked=12 result=OK crc=OK

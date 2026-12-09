@@ -43,7 +43,7 @@ Mac, unlocked and in Developer Mode, Bluetooth on and allowed for BSN Monitor, a
 
 | Test | Checks |
 |---|---|
-| `testConnectSendCommandAndDownloadLog` | Connect → READY, live telemetry, threshold command delivered and read back in the status, log download completes |
+| `testConnectSendCommandAndDownloadLog` | Connect → READY, live telemetry, threshold command "applied" and read back in the status, Fan on outside ALARM "rejected: not allowed in this state", log download completes |
 | `testReconnectsAfterDeviceRestart` | Mac app quit → RECONNECT_WAIT with growing attempts; Mac app relaunched → READY with the backoff reset |
 
 Last run: 2026-12-09, iPhone 15 (iOS 26.7.3) ↔ MacBook (macOS 26.4): both tests passed, twice in a
@@ -62,19 +62,21 @@ Start `sim-macos` (BSNSimulator) on the Mac, then:
 |---|----|--------|
 | 1 | Tap Connect on the iPhone | State goes SCANNING → CONNECTING → DISCOVERING → READY within 10 s; live ppm updates |
 | 2 | Move the ppm slider on the Mac | iPhone ppm follows |
-| 3 | Set threshold 400, tap Send threshold | Last command "delivered"; Device status threshold shows 400 |
+| 3 | Set threshold 400, tap Send threshold | Last command "applied"; Device status threshold shows 400 |
 | 4 | Press Leak on the Mac | iPhone state badge goes ALARM |
-| 5 | Within 2 s of ALARM, tap Fan on | "delivered"; state VENTING and fan on. If you miss the window the device vents on its own after 2 s (same result; the fan command is then delivered but ignored) |
-| 6 | Press Normal on the Mac, wait for MONITORING (~30 s of COOLDOWN), press Leak again and tap Silence alarm within 2 s | "delivered"; the Mac shows the buzzer off while the state stays ALARM until auto-vent |
+| 5 | Within 2 s of ALARM, tap Fan on | "applied"; state VENTING and fan on. If you miss the window the device vents on its own after 2 s, and the late Fan on shows "rejected: not allowed in this state" |
+| 6 | Press Normal on the Mac, wait for MONITORING (~30 s of COOLDOWN), press Leak again and tap Silence alarm within 2 s | "applied"; the Mac shows the buzzer off while the state stays ALARM until auto-vent |
 | 7 | Tap Download log | Log shows Done with N records and the list is filled |
 | 8 | Quit the Mac app | Within a few seconds (iOS notices the lost link): RECONNECT_WAIT 1 s, then SCANNING for up to 10 s, then RECONNECT_WAIT 2 s, 4 s…; attempt grows |
 | 9 | Relaunch the Mac app | iPhone returns to READY; attempt back to 0, backoff reset |
 | 10 | Tap Disconnect | State IDLE |
 | 11 | Turn Bluetooth off on the iPhone | State IDLE and Bluetooth shows Off |
-| 12 | Turn Bluetooth on, Connect, then enable Drop 30% in the Mac fault panel and send commands | Commands still delivered, some after 1–3 s: a lost write or ACK costs the iPhone a 0.5 s timeout and a resend. The Drop counters on the Mac (out / in) grow. The Mac's *Retransmissions* counter stays put: it counts only the device's own resends (log chunks), not the iPhone's |
+| 12 | Turn Bluetooth on, Connect, then enable Drop 30% in the Mac fault panel and send commands | Commands still get their result ("applied" or "rejected: …"), some after 1–3 s: a lost write or ACK costs the iPhone a 0.5 s timeout and a resend. The Drop counters on the Mac (out / in) grow. The Mac's *Retransmissions* counter stays put: it counts only the device's own resends (log chunks), not the iPhone's |
 
 Hardware results are only claimed once the owner has run this table on a physical iPhone.
 
 Last manual run of the steps the UI tests do not cover (fan on and silence during an alarm,
 Bluetooth off, commands under 30% drop): 2026-12-09, iPhone 15 (iOS 26.7.3) ↔ MacBook (macOS
-26.4), all passed; no command failed under drop.
+26.4), all passed; no command failed under drop. That run predates protocol draft 0.2, when the
+outcome only said "delivered"; the result codes are covered by the UI test above and the unit
+tests.

@@ -50,8 +50,8 @@ class ReliableSender {
 
   /// Encodes `msg` with the next SEQ, writes it and starts the timer.
   SendResult send(const Message& msg) noexcept;
-  /// Ignored unless `seq` is the frame in flight.
-  void on_ack(std::uint8_t seq) noexcept;
+  /// Ignored unless `seq` is the frame in flight. `result` is kept for last_result().
+  void on_ack(std::uint8_t seq, AckResult result = AckResult::Ok) noexcept;
   /// In flight: immediate retransmission, counted as a retry (or Failed when none are left).
   void on_nack(std::uint8_t seq, NackReason reason) noexcept;
   /// Call regularly: on timeout retransmits or reports Failed.
@@ -64,6 +64,8 @@ class ReliableSender {
   SenderState state() const noexcept { return state_; }
   std::uint8_t next_seq() const noexcept { return next_seq_; }
   const SenderStats& stats() const noexcept { return stats_; }
+  /// Result carried by the ACK that delivered the latest frame; read it in on_outcome(Delivered).
+  AckResult last_result() const noexcept { return last_result_; }
 
  private:
   void retry_or_fail() noexcept;
@@ -82,6 +84,7 @@ class ReliableSender {
   std::uint8_t next_seq_ = 0;
   std::uint8_t retries_ = 0;
   std::uint32_t deadline_ = 0;
+  AckResult last_result_ = AckResult::Ok;
   SenderStats stats_{};
 };
 

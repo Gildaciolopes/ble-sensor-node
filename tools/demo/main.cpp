@@ -227,9 +227,9 @@ struct Outcomes final : bsn::SenderListener {
 
 struct Reassembler final : bsn::MessageHandler {
   Reassembler() : bytes(kTotal, 0), applied(kTotal / kChunk, 0) {}
-  void on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
     if (msg.type != bsn::MsgType::LogChunk) {
-      return;
+      return bsn::AckResult::Ok;
     }
     const bsn::LogChunk& c = msg.log_chunk;
     for (std::size_t i = 0; i < c.data_len && c.offset + i < kTotal; ++i) {
@@ -238,13 +238,16 @@ struct Reassembler final : bsn::MessageHandler {
     if (c.offset / kChunk < applied.size()) {
       ++applied[c.offset / kChunk];
     }
+    return bsn::AckResult::Ok;
   }
   std::vector<std::uint8_t> bytes;
   std::vector<std::uint32_t> applied;
 };
 
 struct Ignore final : bsn::MessageHandler {
-  void on_message(std::uint8_t /*seq*/, const bsn::Message& /*msg*/) override {}
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& /*msg*/) override {
+    return bsn::AckResult::Ok;
+  }
 };
 
 }  // namespace

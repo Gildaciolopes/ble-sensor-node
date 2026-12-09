@@ -66,13 +66,16 @@ Wokwi has no Bluetooth, so the simulated board talks over UART.
    A5 01 11 02 01 00 01 C2 2F           # CMD FAN seq=2 on=1 (accepted only in ALARM)
    ```
 
-   The device answers with `> ...  # ACK seq=0 acked=0 crc=OK` and applies the command. You can use
+   The device answers with `> ...  # ACK seq=0 acked=0 result=OK crc=OK` and applies the command;
+   a command the state machine refuses is answered with `result=REJECTED_STATE` (fan or silence
+   outside `ALARM`) or `result=REJECTED_VALUE` (threshold ≤ 50 ppm, fan off). You can use
    `bsn-decode` or the frame encoder in the core tests to produce more lines.
 
 The CI scenario (`wokwi/scenario.yaml`) cannot move the gas sensor (Wokwi offers no automation
 control for it), so it drives the states with two threshold commands instead: 2000 ppm (stays in
 `MONITORING`, buzzer pin low), then 100 ppm (`ALARM` with GPIO25 high, then `VENTING` with GPIO26
-high).
+high). Both ACKs must say `result=OK`; a final `CMD_FAN on=1` in `VENTING` must be ACKed with
+`result=REJECTED_STATE`.
 
 ## Hex mode and binary mode
 
