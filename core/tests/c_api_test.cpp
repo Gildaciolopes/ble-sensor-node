@@ -3,11 +3,14 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
+
+#include "bsn/messages.hpp"
 
 namespace {
 
@@ -27,6 +30,7 @@ struct Rig {
   int status_count = 0;
   std::uint16_t status_threshold = 0;
   std::vector<std::pair<std::uint8_t, bool>> outcomes;
+  std::vector<std::uint8_t> results;  // ACK result per outcome (BSN_RESULT_*)
   int log_count = 0;
   bsn_log_result log_result = BSN_LOG_FAILED;
   Packet log_bytes;
@@ -54,8 +58,9 @@ struct Rig {
     ++r->status_count;
     r->status_threshold = threshold;
   }
-  static void on_outcome(void* c, std::uint8_t seq, bool delivered) {
+  static void on_outcome(void* c, std::uint8_t seq, bool delivered, std::uint8_t result) {
     static_cast<Rig*>(c)->outcomes.emplace_back(seq, delivered);
+    static_cast<Rig*>(c)->results.push_back(result);
   }
   static void on_log(void* c, bsn_log_result res, const std::uint8_t* d, std::size_t n) {
     Rig* r = static_cast<Rig*>(c);
@@ -116,7 +121,7 @@ struct Rig {
 };
 
 TEST(CApi, VersionCrcAndDefaults) {
-  EXPECT_STREQ(bsn_version(), "0.6.0");
+  EXPECT_STREQ(bsn_version(), "0.7.0");
   const std::uint8_t msg[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
   EXPECT_EQ(bsn_crc16(msg, sizeof msg), 0x29B1U);
   EXPECT_EQ(bsn_crc16(nullptr, 0), 0xFFFFU);
@@ -567,4 +572,51 @@ TEST(CApiFaults, StateCountersMove) {
   ASSERT_EQ(bsn_device_set_faults(r.dev, &f), BSN_OK);
   r.run(1'000);
   EXPECT_GE(r.state().retransmissions, 1U);
+}
+
+// ---- ACK result through the client callback (F8) ----
+
+TEST(CApi, OutcomeCarriesTheDeviceResult) {
+  Rig r;
+  r.run(1'100);                                                 // warm-up: MONITORING
+  ASSERT_EQ(bsn_client_set_fan(r.cli, true, nullptr), BSN_OK);  // not in ALARM
+  r.run(50);
+  ASSERT_EQ(bsn_client_set_threshold(r.cli, 10, nullptr), BSN_OK);  // below hysteresis
+  r.run(50);
+  ASSERT_EQ(bsn_client_set_threshold(r.cli, 400, nullptr), BSN_OK);
+  r.run(50);
+  ASSERT_EQ(bsn_device_set_reading(r.dev, 600), BSN_OK);  // ALARM
+  ASSERT_EQ(bsn_client_silence_alarm(r.cli, nullptr), BSN_OK);
+  r.run(50);
+  ASSERT_EQ(r.outcomes.size(), 4U);
+  for (const auto& o : r.outcomes) EXPECT_TRUE(o.second);
+  const std::vector<std::uint8_t> want{BSN_RESULT_REJECTED_STATE, BSN_RESULT_REJECTED_VALUE, BSN_RESULT_OK,
+                                       BSN_RESULT_OK};
+  EXPECT_EQ(r.results, want);
+}
+
+TEST(CApi, BusyLogRequestEndsTheDownloadAsFailed) {
+  Rig r;
+  std::uint8_t seq = 0;
+  ASSERT_EQ(bsn_client_request_log(r.cli, &seq), BSN_OK);
+  r.to_device.clear();  // the device answers BUSY (a transfer is already running there)
+  std::array<std::uint8_t, bsn::kMaxFrameSize> buf{};
+  const bsn::EncodeResult enc =
+      bsn::encode_message(bsn::make_ack(seq, bsn::AckResult::Busy), seq, buf.data(), buf.size());
+  ASSERT_EQ(enc.status, bsn::EncodeStatus::Ok);
+  ASSERT_EQ(bsn_client_on_bytes(r.cli, buf.data(), enc.size), BSN_OK);
+  ASSERT_EQ(r.results.size(), 1U);
+  EXPECT_TRUE(r.outcomes[0].second);
+  EXPECT_EQ(r.results[0], BSN_RESULT_BUSY);
+  EXPECT_EQ(r.log_count, 1);  // finished at once, no waiting for the idle timeout
+  EXPECT_EQ(r.log_result, BSN_LOG_FAILED);
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);  // a new request is allowed
+}
+
+TEST(CApi, AckResultNames) {
+  EXPECT_STREQ(bsn_ack_result_name(BSN_RESULT_OK), "OK");
+  EXPECT_STREQ(bsn_ack_result_name(BSN_RESULT_REJECTED_STATE), "REJECTED_STATE");
+  EXPECT_STREQ(bsn_ack_result_name(BSN_RESULT_REJECTED_VALUE), "REJECTED_VALUE");
+  EXPECT_STREQ(bsn_ack_result_name(BSN_RESULT_BUSY), "BUSY");
+  EXPECT_STREQ(bsn_ack_result_name(4), "?");
 }

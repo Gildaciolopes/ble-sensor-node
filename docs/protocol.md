@@ -1,7 +1,13 @@
-# Protocol specification (draft v0.1)
+# Protocol specification (draft v0.2)
 
 > Draft. Field sizes and message types will be refined during spec-driven development
 > (`specs/`). Any change here must update the encoder/decoder tests in the same commit.
+>
+> **Draft 0.2** (spec `012-ack-result`): `ACK` carries a result byte (2-byte payload instead of 1).
+> `VER` stays `0x01` while the protocol is a draft: every peer in this repository is built from
+> the same core and there are no deployed devices. `VER` is bumped on incompatible changes from
+> the first stable release on. A draft 0.1 peer drops a 2-byte `ACK` as bad length, so its
+> commands would fail after the retries.
 
 ## Goals
 
@@ -72,8 +78,13 @@ frames, discarded bytes and rejections by reason (bad version, bad length, bad C
 | `0x12` | `CMD_SILENCE_ALARM` | app → device | (empty) |
 | `0x13` | `CMD_GET_LOG` | app → device | (empty) |
 | `0x20` | `LOG_CHUNK` | device → app | `total_len:u16`, `offset:u16`, `bytes[...]` |
-| `0x7E` | `ACK` | both | `acked_seq:u8` |
+| `0x7E` | `ACK` | both | `acked_seq:u8`, `result:u8` |
 | `0x7F` | `NACK` | both | `nacked_seq:u8`, `reason:u8` |
+
+ACK results (what the receiver did with the delivered, valid frame): `0x00` OK (applied; every
+`LOG_CHUNK` ACK and a `CMD_GET_LOG` that starts a transfer), `0x01` rejected: state (not allowed in
+the current sensor state), `0x02` rejected: value (a value the device never accepts), `0x03` busy
+(a log transfer is already running).
 
 NACK reasons: `0x01` bad CRC, `0x02` unknown type, `0x03` bad length, `0x04` invalid value,
 `0x05` busy.
@@ -91,24 +102,30 @@ it replies with:
 |---|---|
 | `TYPE` not in the table above | `0x02` unknown type |
 | Payload size differs from the type's size (`LOG_CHUNK`: fewer than 4 bytes) | `0x03` bad length |
-| `state > 4`; `on` or `fan_on` not `0`/`1`; `LOG_CHUNK` `offset + data bytes > total_len`; `NACK` reason outside `0x01..0x05` | `0x04` invalid value |
+| `state > 4`; `on` or `fan_on` not `0`/`1`; `LOG_CHUNK` `offset + data bytes > total_len`; `ACK` result above `0x03`; `NACK` reason outside `0x01..0x05` | `0x04` invalid value |
 
 A `LOG_CHUNK` with no data bytes is valid when `offset <= total_len`; it reports an empty log
 (`total_len = 0`). Senders apply the same checks before encoding.
 
 ## Commands and device behaviour
 
-An `ACK` means the command was delivered and its payload is valid, not that the device accepted
-it. The sensor state machine decides; a rejected command changes nothing, is counted, and the
-outcome is visible in the next `TELEMETRY` / `STATUS`.
+An `ACK` confirms that the command was delivered with a valid payload, and its `result` says
+what the device did with it. The sensor state machine decides; a rejected command changes
+nothing, is counted, is **not** retransmitted (it was delivered), and its result reaches the app
+in the same `ACK`. A `NACK` still means "not delivered or invalid payload": the sender retries.
 
-| Command | Accepted when |
-|---|---|
-| `CMD_SET_THRESHOLD` | any state, if `threshold_ppm > hysteresis_ppm` |
-| `CMD_FAN on=1` | only in `ALARM` (→ `VENTING`) |
-| `CMD_FAN on=0` | never: the fan is driven by the state machine for safety |
-| `CMD_SILENCE_ALARM` | only in `ALARM` (buzzer off, fan unchanged) |
-| `CMD_GET_LOG` | any state, unless a log transfer is already running |
+| Command | Accepted when (`result` OK) | Otherwise |
+|---|---|---|
+| `CMD_SET_THRESHOLD` | any state, if `threshold_ppm > hysteresis_ppm` | `0x02` rejected: value |
+| `CMD_FAN on=1` | only in `ALARM` (→ `VENTING`) | `0x01` rejected: state |
+| `CMD_FAN on=0` | never: the fan is driven by the state machine for safety | `0x02` rejected: value |
+| `CMD_SILENCE_ALARM` | only in `ALARM` (buzzer off, fan unchanged) | `0x01` rejected: state |
+| `CMD_GET_LOG` | any state, unless a log transfer is already running | `0x03` busy |
+
+The receiver runs its handler before sending the `ACK`, because the `ACK` carries the handler's
+result. Handlers never write to the transport (the device starts a log transfer in the handler
+and sends its chunks from `poll`), so the `ACK` still goes out before any reply frame. An app
+that gets `BUSY` for its `CMD_GET_LOG` ends that download as failed at once.
 
 The device sends `TELEMETRY` every second (`telemetry_ms`, default 1,000).
 
@@ -154,8 +171,9 @@ out-of-range index or an invalid state code.
   their payload). `TELEMETRY` and `STATUS` use a separate rolling counter that never touches the
   reliable sequence.
 - **Duplicates**: the receiver remembers the last accepted reliable `SEQ`. A frame whose `SEQ` is
-  equal to it or up to 127 behind is a duplicate: it is ACKed again but **not re-applied**
-  (idempotent). Any other `SEQ`, normally `last + 1`, is applied. After a reset the first reliable
+  equal to it or up to 127 behind is a duplicate: it is ACKed again, with the **result stored for
+  the last accepted frame**, but **not re-applied** (idempotent). So a lost `ACK` never changes
+  the outcome the sender sees. Any other `SEQ`, normally `last + 1`, is applied. After a reset the first reliable
   frame is accepted whatever its `SEQ`.
 - **Invalid payloads**: a reliable (or unknown-type) frame that passes the CRC but fails payload
   validation gets a `NACK` with the reason (`0x02`, `0x03`, `0x04`); it is not applied and does
@@ -198,7 +216,7 @@ because only frames with a good CRC reach the formatter.
 | `CMD_SILENCE_ALARM` | `CMD SILENCE_ALARM seq=14 crc=OK` |
 | `CMD_GET_LOG` | `CMD GET_LOG seq=255 crc=OK` |
 | `LOG_CHUNK` | `LOG_CHUNK seq=7 total=10 offset=4 len=4 data=DEADBEEF crc=OK` |
-| `ACK` | `ACK seq=41 acked=12 crc=OK` |
+| `ACK` | `ACK seq=41 acked=12 result=OK crc=OK` |
 | `NACK` | `NACK seq=41 nacked=12 reason=BAD_CRC crc=OK` |
 | unknown type | `UNKNOWN type=0x55 seq=3 len=2 crc=OK` |
 | valid CRC, bad payload | `<NAME> seq=N payload=INVALID(BAD_LENGTH\|INVALID_VALUE) crc=OK` |
@@ -206,8 +224,9 @@ because only frames with a good CRC reach the formatter.
 
 - `fw` is `major.minor` from the high and low byte of `fw_version` (`0x0100` prints `1.0`); `fan`
   is `ON` or `OFF`.
-- `state` is one of `IDLE MONITORING ALARM VENTING COOLDOWN`; NACK `reason` is one of `BAD_CRC
-  UNKNOWN_TYPE BAD_LENGTH INVALID_VALUE BUSY`.
+- `state` is one of `IDLE MONITORING ALARM VENTING COOLDOWN`; ACK `result` is one of `OK
+  REJECTED_STATE REJECTED_VALUE BUSY`; NACK `reason` is one of `BAD_CRC UNKNOWN_TYPE BAD_LENGTH
+  INVALID_VALUE BUSY`.
 - `LOG_CHUNK` `data` is the chunk bytes as uppercase hex without spaces (empty when `len=0`).
 - `<NAME>` in the invalid-payload line is the same prefix as the valid line (`TELEMETRY`,
   `STATUS`, `CMD SET_THRESHOLD`, `CMD FAN`, `CMD SILENCE_ALARM`, `CMD GET_LOG`, `LOG_CHUNK`,

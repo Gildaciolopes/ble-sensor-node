@@ -36,11 +36,11 @@ static bool push(queue* q, const uint8_t* d, size_t n) {
 static bool cli_write(void* ctx, const uint8_t* d, size_t n) { return push(&((rig*)ctx)->to_device, d, n); }
 static bool dev_write(void* ctx, const uint8_t* d, size_t n) { return push(&((rig*)ctx)->to_client, d, n); }
 static uint32_t now_fn(void* ctx) { return ((rig*)ctx)->now; }
-static void on_outcome(void* ctx, uint8_t seq, bool delivered) {
+static void on_outcome(void* ctx, uint8_t seq, bool delivered, uint8_t result) {
   rig* r = (rig*)ctx;
   (void)seq;
   r->outcomes++;
-  if (delivered) r->delivered++;
+  if (delivered && result == BSN_RESULT_OK) r->delivered++;
 }
 
 static int fail(const char* what) {
@@ -70,6 +70,7 @@ int main(void) {
   cli = bsn_client_create(&cb, 100, 3);
   if (dev == NULL || cli == NULL) return fail("create");
 
+  if (strcmp(bsn_ack_result_name(BSN_RESULT_REJECTED_STATE), "REJECTED_STATE") != 0) return fail("result name");
   if (bsn_client_set_threshold(cli, 400, &seq) != BSN_OK) return fail("set_threshold");
 
   for (i = 0; i < 20; i++) {
@@ -89,7 +90,7 @@ int main(void) {
   if (bsn_device_get_state(dev, &st) != BSN_OK) return fail("get_state");
   if (st.threshold_ppm != 400) return fail("threshold not applied");
   if (r.outcomes != 1 || r.delivered != 1) return fail("outcome");
-  if (strcmp(bsn_version(), "0.6.0") != 0) return fail("version");
+  if (strcmp(bsn_version(), "0.7.0") != 0) return fail("version");
   if (bsn_crc16(NULL, 0) != 0xFFFF) return fail("crc16");
   if (bsn_client_poll(NULL) != BSN_ERR_NULL) return fail("null client");
 

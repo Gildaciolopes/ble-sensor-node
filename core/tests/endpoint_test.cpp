@@ -38,14 +38,16 @@ struct Received {
 
 class RecordingHandler final : public bsn::MessageHandler {
  public:
-  void on_message(std::uint8_t seq, const bsn::Message& msg) override {
+  bsn::AckResult on_message(std::uint8_t seq, const bsn::Message& msg) override {
     Received r{seq, msg, {}};
     if (msg.type == bsn::MsgType::LogChunk && msg.log_chunk.data_len > 0) {
       r.data.assign(msg.log_chunk.data, msg.log_chunk.data + msg.log_chunk.data_len);
     }
     received.push_back(std::move(r));
+    return result;
   }
   std::vector<Received> received;
+  bsn::AckResult result = bsn::AckResult::Ok;  // returned for every message
 };
 
 class RecordingListener final : public bsn::SenderListener {
@@ -402,6 +404,69 @@ TEST(Endpoint, ParserHandlesByteAtATime) {
   for (const std::uint8_t byte : n.a_to_b.packets[0]) n.b.on_bytes(&byte, 1);
   ASSERT_EQ(n.b_handler.received.size(), 1U);
   EXPECT_EQ(n.b_handler.received[0].msg.set_threshold.threshold_ppm, 77);
+}
+
+// ---- ACK result (F8) ----
+
+bsn::AckResult ack_result_of(const Bytes& packet) {
+  bsn::Message m{};
+  EXPECT_EQ(bsn::decode_message(view_of(packet), m), bsn::PayloadError::Ok);
+  EXPECT_EQ(m.type, bsn::MsgType::Ack);
+  return m.ack.result;
+}
+
+TEST(Endpoint, AckCarriesTheHandlerResult) {
+  Nodes n;
+  n.b_handler.result = bsn::AckResult::RejectedState;
+  ASSERT_EQ(n.a.send_reliable(bsn::make_fan(true)), bsn::SendResult::Ok);
+  n.to_b(0);
+  ASSERT_EQ(n.b_to_a.packets.size(), 1U);
+  EXPECT_EQ(ack_result_of(n.b_to_a.packets[0]), bsn::AckResult::RejectedState);
+  n.to_a(0);
+  ASSERT_EQ(n.a_listener.outcomes.size(), 1U);
+  EXPECT_EQ(n.a_listener.outcomes[0].second, bsn::TransferOutcome::Delivered);  // delivered, not retried
+  EXPECT_EQ(n.a.sender().last_result(), bsn::AckResult::RejectedState);
+  EXPECT_EQ(n.a.sender().stats().retransmissions, 0U);
+}
+
+TEST(Endpoint, DuplicateIsReAckedWithTheOriginalResult) {
+  Nodes n;
+  n.b_handler.result = bsn::AckResult::RejectedValue;
+  ASSERT_EQ(n.a.send_reliable(bsn::make_fan(false)), bsn::SendResult::Ok);
+  n.to_b(0);                                // ACK #0 is lost
+  n.b_handler.result = bsn::AckResult::Ok;  // a re-application would now say OK
+  n.clock.now = 500;
+  n.a.poll();
+  n.to_b(1);  // retransmission: duplicate
+  EXPECT_EQ(n.b_handler.received.size(), 1U);
+  ASSERT_EQ(n.b_to_a.packets.size(), 2U);
+  EXPECT_EQ(ack_result_of(n.b_to_a.packets[1]), bsn::AckResult::RejectedValue);
+  n.to_a(1);
+  EXPECT_EQ(n.a.sender().last_result(), bsn::AckResult::RejectedValue);
+}
+
+TEST(Endpoint, ResetForgetsTheStoredResult) {
+  Nodes n;
+  n.b_handler.result = bsn::AckResult::Busy;
+  ASSERT_EQ(n.a.send_reliable(bsn::make_get_log()), bsn::SendResult::Ok);
+  n.to_b(0);
+  n.a.reset();
+  n.b.reset();
+  n.b_handler.result = bsn::AckResult::Ok;
+  ASSERT_EQ(n.a.send_reliable(bsn::make_get_log()), bsn::SendResult::Ok);  // SEQ 0 again
+  n.to_b(1);
+  EXPECT_EQ(n.b_handler.received.size(), 2U);  // applied: new connection, not a duplicate
+  EXPECT_EQ(ack_result_of(n.b_to_a.packets.back()), bsn::AckResult::Ok);
+}
+
+TEST(Endpoint, OneByteAckFromAnOlderPeerIsDropped) {
+  Nodes n;
+  ASSERT_EQ(n.a.send_reliable(bsn::make_set_threshold(400)), bsn::SendResult::Ok);
+  const Bytes old_ack = raw_frame(static_cast<std::uint8_t>(bsn::MsgType::Ack), 0, {0});
+  n.a.on_bytes(old_ack.data(), old_ack.size());
+  EXPECT_EQ(n.a.receiver_stats().dropped_invalid, 1U);
+  EXPECT_TRUE(n.a_listener.outcomes.empty());
+  EXPECT_EQ(n.a.sender().state(), bsn::SenderState::WaitAck);
 }
 
 }  // namespace

@@ -16,7 +16,8 @@ struct SensorConfig {
   std::uint32_t cooldown_ms = 30'000;
 };
 
-enum class CommandResult : std::uint8_t { Accepted, Rejected };
+/// `RejectedState`: not allowed in the current state; `RejectedValue`: a value never accepted.
+enum class CommandResult : std::uint8_t { Accepted, RejectedState, RejectedValue };
 
 /// Gas sensor state machine: IDLE -> MONITORING -> ALARM -> VENTING -> COOLDOWN.
 ///
@@ -35,11 +36,12 @@ class SensorMachine {
   void update(std::uint16_t ppm) noexcept;
   /// Evaluates the timer-driven transition only.
   void tick() noexcept;
-  /// Rejected if `ppm <= hysteresis`.
+  /// RejectedValue if `ppm <= hysteresis`.
   CommandResult set_threshold(std::uint16_t ppm) noexcept;
-  /// `on=true` accepted only in ALARM (-> VENTING); `on=false` is always rejected.
+  /// `on=true` accepted only in ALARM (-> VENTING, else RejectedState); `on=false` is always
+  /// RejectedValue (the state machine drives the fan).
   CommandResult fan(bool on) noexcept;
-  /// Accepted only in ALARM; buzzer off until the machine leaves ALARM/VENTING.
+  /// Accepted only in ALARM (else RejectedState); buzzer off until the machine leaves ALARM/VENTING.
   CommandResult silence_alarm() noexcept;
   /// Back to IDLE (warm-up again), outputs off. Not a logged transition; threshold, last reading,
   /// rejection counter and the uptime epoch are kept.
@@ -58,7 +60,7 @@ class SensorMachine {
   bool evaluate_timers() noexcept;
   bool evaluate_reading() noexcept;
   void transition(SensorState to) noexcept;
-  CommandResult reject() noexcept;
+  CommandResult reject(CommandResult why) noexcept;
 
   const Clock& clock_;
   EventLog& log_;

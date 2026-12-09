@@ -36,8 +36,9 @@ SendResult ReliableSender::send(const Message& msg) noexcept {
   return SendResult::Ok;
 }
 
-void ReliableSender::on_ack(std::uint8_t seq) noexcept {
+void ReliableSender::on_ack(std::uint8_t seq, AckResult result) noexcept {
   if (state_ != SenderState::WaitAck || seq != seq_) return;
+  last_result_ = result;
   finish(TransferOutcome::Delivered);
 }
 

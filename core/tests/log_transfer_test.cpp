@@ -364,18 +364,21 @@ struct DeviceGlue final : bsn::SenderListener {
 // App-side: feeds chunks to the receiver and counts them.
 struct AppHandler final : bsn::MessageHandler {
   explicit AppHandler(LogReceiver& r) : receiver(r) {}
-  void on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& msg) override {
     if (msg.type == bsn::MsgType::LogChunk) {
       ++chunks;
       (void)receiver.on_chunk(msg.log_chunk);
     }
+    return bsn::AckResult::Ok;
   }
   LogReceiver& receiver;
   std::uint32_t chunks = 0;
 };
 
 struct Ignore final : bsn::MessageHandler {
-  void on_message(std::uint8_t /*seq*/, const bsn::Message& /*msg*/) override {}
+  bsn::AckResult on_message(std::uint8_t /*seq*/, const bsn::Message& /*msg*/) override {
+    return bsn::AckResult::Ok;
+  }
 };
 
 struct E2e {

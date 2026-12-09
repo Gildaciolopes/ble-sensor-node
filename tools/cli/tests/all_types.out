@@ -5,6 +5,6 @@ CMD FAN seq=13 on=1 crc=OK
 CMD SILENCE_ALARM seq=14 crc=OK
 CMD GET_LOG seq=255 crc=OK
 LOG_CHUNK seq=7 total=10 offset=4 len=4 data=DEADBEEF crc=OK
-ACK seq=41 acked=12 crc=OK
+ACK seq=41 acked=12 result=OK crc=OK
 NACK seq=41 nacked=12 reason=BAD_CRC crc=OK
 UNKNOWN type=0x55 seq=3 len=2 crc=OK

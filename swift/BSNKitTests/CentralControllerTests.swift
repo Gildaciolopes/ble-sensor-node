@@ -209,18 +209,50 @@ final class ClockBox: @unchecked Sendable { var value: UInt32 = 1000 }
         r.controller.setThreshold(400)
         XCTAssertEqual(r.controller.lastOutcome?.name, "SET_THRESHOLD 400")
         XCTAssertEqual(r.controller.lastOutcome?.delivered, true)
+        XCTAssertEqual(r.controller.lastOutcome?.result, .applied)
+        XCTAssertEqual(r.controller.lastOutcome?.text, "applied")
         XCTAssertNil(r.controller.commandInFlight)
         XCTAssertEqual(r.central.reads.count, readsBefore + 1)
         XCTAssertEqual(r.controller.status?.thresholdPpm, 400)
         XCTAssertEqual(r.device.state.threshold, 400)
 
-        // The device ACKs CMD_FAN but only acts on it in ALARM: delivered, status re-read, fan off.
+        // CMD_FAN is accepted only in ALARM: delivered, but the ACK says it was refused.
         let reads = r.central.reads.count
         r.controller.setFan(true)
         XCTAssertEqual(r.controller.lastOutcome?.name, "SET_FAN ON")
         XCTAssertEqual(r.controller.lastOutcome?.delivered, true)
+        XCTAssertEqual(r.controller.lastOutcome?.result, .rejectedState)
+        XCTAssertEqual(r.controller.lastOutcome?.text, "rejected: not allowed in this state")
         XCTAssertEqual(r.central.reads.count, reads + 1)
         XCTAssertEqual(r.controller.status?.fanOn, false)
+    }
+
+    func testRejectedValueAndAppliedInAlarm() {
+        let r = makeRig()
+        r.connectToReady()
+        r.controller.setThreshold(40)  // at or below the 50 ppm hysteresis
+        XCTAssertEqual(r.controller.lastOutcome?.result, .rejectedValue)
+        XCTAssertEqual(r.controller.lastOutcome?.text, "rejected: invalid value")
+        XCTAssertEqual(r.device.state.threshold, 300)
+
+        r.controller.setFan(false)  // never accepted: the state machine drives the fan
+        XCTAssertEqual(r.controller.lastOutcome?.result, .rejectedValue)
+
+        r.advance(11_000)  // warm-up done
+        r.device.setReading(900)  // ALARM
+        r.advance(100)
+        r.controller.setFan(true)
+        XCTAssertEqual(r.controller.lastOutcome?.result, .applied)
+        XCTAssertEqual(r.controller.status?.fanOn, true)
+    }
+
+    func testCommandResultCodes() {
+        XCTAssertEqual(CommandResult(code: 0), .applied)
+        XCTAssertEqual(CommandResult(code: 1), .rejectedState)
+        XCTAssertEqual(CommandResult(code: 2), .rejectedValue)
+        XCTAssertEqual(CommandResult(code: 3), .busy)
+        XCTAssertNil(CommandResult(code: 4))
+        XCTAssertEqual(CommandResult.busy.text, "rejected: busy")
     }
 
     func testCommandInFlightUntilAckArrives() {
@@ -249,6 +281,8 @@ final class ClockBox: @unchecked Sendable { var value: UInt32 = 1000 }
         r.advance(1100)
         XCTAssertNil(r.controller.commandInFlight)
         XCTAssertEqual(r.controller.lastOutcome?.delivered, false)
+        XCTAssertNil(r.controller.lastOutcome?.result)
+        XCTAssertEqual(r.controller.lastOutcome?.text, "failed")
         XCTAssertEqual(r.controller.lastOutcome?.name, "SET_THRESHOLD 500")
         // First send plus 5 retries, all identical.
         XCTAssertEqual(r.central.commandWrites.count, 6)

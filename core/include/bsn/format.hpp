@@ -24,4 +24,7 @@ std::size_t format_frame(const FrameView& frame, char* out, std::size_t cap) noe
 /// "BAD_VERSION", "BAD_LENGTH" or "BAD_CRC".
 const char* reject_reason_name(RejectReason reason) noexcept;
 
+/// "OK", "REJECTED_STATE", "REJECTED_VALUE", "BUSY"; "?" for an unknown value.
+const char* ack_result_name(AckResult result) noexcept;
+
 }  // namespace bsn

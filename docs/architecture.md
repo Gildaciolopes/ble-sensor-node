@@ -42,7 +42,9 @@ runs inside the core device handle, so the UI toggles are just settings.
 few calls the app needs (scan, connect, discover, write, read) with string UUIDs and byte arrays,
 and reports everything through one `CentralEvent` enum. `CentralController` feeds those events to
 the core connection machine (`bsn_conn`), runs the actions it returns, and routes notified bytes
-into the core client (`bsn_client`), which handles ACKs, retries and log reassembly.
+into the core client (`bsn_client`), which handles ACKs, retries and log reassembly. Each command
+outcome carries the device's result from the ACK (applied, rejected by state or value, busy), so
+the app shows what the device did, not only that the command arrived.
 `ios-app/` is an XcodeGen SwiftUI app whose `CoreBluetoothCentral` only translates between
 `CBCentralManager` / `CBPeripheral` and that protocol. The tests replace it with `FakeCentral`,
 which can be wired to a real `bsn_device`, so the connect, reconnect, command and multi-chunk log

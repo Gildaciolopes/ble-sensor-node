@@ -48,9 +48,9 @@ echo "A5 01 01 00 07 00 78 00 01 0F 00 00 00 1D 87" | ./build/tools/cli/bsn-deco
 | 4 | Enable notify on **telemetry** | One 15-byte value per second starting `A5 01 01`; the app shows the central and the ATT MTU (515 between iOS 26 and macOS 26; older iPhones often 185) |
 | 5 | Move the ppm slider | Bytes 7–8 (ppm, little-endian) follow the slider |
 | 6 | Enable notify on **response**; read **status** | Status is 13 bytes starting `A5 01 02`; every read returns fresh values (threshold, fan) |
-| 7 | Write `A50110000200900189B6` to **command** (`CMD_SET_THRESHOLD 400`, seq 0) | Response notifies `A5017E00010000AEAE` (ACK seq 0); the app shows threshold 400 |
-| 8 | Write the same bytes again | Another ACK; threshold unchanged (duplicate ACKed, not re-applied) |
-| 9 | Write `A50111010100003FA4` (`CMD_FAN on=0`, seq 1) | ACK seq 1; the app's *rejected commands* counter +1 (fan off is never accepted) |
+| 7 | Write `A50110000200900189B6` to **command** (`CMD_SET_THRESHOLD 400`, seq 0) | Response notifies `A5017E0002000000F861` (ACK seq 0, result `00` OK); the app shows threshold 400 |
+| 8 | Write the same bytes again | Another ACK with the same result; threshold unchanged (duplicate ACKed, not re-applied) |
+| 9 | Write `A50111010100003FA4` (`CMD_FAN on=0`, seq 1) | `A5017E0102000102DAD8`: ACK seq 1 with result `02` (rejected: value, fan off is never accepted); the app's *rejected commands* counter +1 |
 | 10 | After warm-up (10 s), press **Leak** (650 ppm) | Telemetry state byte (9th) becomes `02` (ALARM), then `03` (VENTING) after ~2 s |
 | 11 | Press **Normal** (120 ppm) | State `04` (COOLDOWN), then `01` (MONITORING) after 30 s |
 | 12 | Write `A501130200004655` (`CMD_GET_LOG`, seq 2) | ACK seq 2, then a `LOG_CHUNK` (`A5 01 20 00 …`) on response. You cannot ACK it by hand in time, so the first chunk repeats about every 0.5 s, 6 times in total (1 + 5 retries), then the transfer is abandoned: the app's *retransmissions* counter goes up by 5, whatever the number of chunks the log needs |

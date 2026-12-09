@@ -19,7 +19,7 @@ typedef enum bsn_status {
   BSN_ERR_NO_MEMORY = 4
 } bsn_status;
 
-const char* bsn_version(void);                       /* e.g. "0.6.0" */
+const char* bsn_version(void);                       /* e.g. "0.7.0" */
 uint16_t bsn_crc16(const uint8_t* data, size_t len); /* NULL with len 0 -> 0xFFFF */
 /* Formats one complete frame as the bsn-decode line (docs/protocol.md, "Human-readable form").
    Returns the line length (without NUL) a big enough buffer would hold, or 0 if `frame` is not
@@ -80,13 +80,19 @@ typedef enum bsn_log_result {
   BSN_LOG_TOO_LARGE = 1,
   BSN_LOG_FAILED = 2
 } bsn_log_result;
+/* Result carried by an ACK: what the device did with a delivered command. */
+#define BSN_RESULT_OK 0u             /* applied (GET_LOG: transfer started) */
+#define BSN_RESULT_REJECTED_STATE 1u /* not allowed in the current sensor state */
+#define BSN_RESULT_REJECTED_VALUE 2u /* a value the device never accepts */
+#define BSN_RESULT_BUSY 3u           /* GET_LOG while a transfer runs */
 typedef struct bsn_client_callbacks {
   void* ctx;
   bsn_write_fn write;
   bsn_now_fn now;
   void (*on_telemetry)(void* ctx, uint8_t seq, uint16_t ppm, uint8_t state, uint32_t uptime_s);
   void (*on_status)(void* ctx, uint16_t fw_version, uint16_t threshold_ppm, bool fan_on);
-  void (*on_command_outcome)(void* ctx, uint8_t seq, bool delivered);
+  /* result (BSN_RESULT_*) is meaningful only when delivered is true */
+  void (*on_command_outcome)(void* ctx, uint8_t seq, bool delivered, uint8_t result);
   void (*on_log)(void* ctx, bsn_log_result result, const uint8_t* data, size_t len);
 } bsn_client_callbacks; /* event callbacks may be NULL; write and now are required */
 bsn_client* bsn_client_create(const bsn_client_callbacks* cb, uint32_t timeout_ms, uint8_t max_retries);
@@ -145,6 +151,7 @@ size_t bsn_log_record_count(size_t len); /* len / 8 */
 /* BSN_ERR_INVALID if `i` is out of range or a state code is invalid. */
 bsn_status bsn_log_record_at(const uint8_t* data, size_t len, size_t i, bsn_log_record* out);
 const char* bsn_sensor_state_name(uint8_t state); /* "IDLE".."COOLDOWN"; "?" if unknown */
+const char* bsn_ack_result_name(uint8_t result);  /* "OK", "REJECTED_STATE", "REJECTED_VALUE", "BUSY"; "?" */
 
 #ifdef __cplusplus
 }

@@ -49,7 +49,7 @@ class DeviceNode final : private MessageHandler, private SenderListener {
   std::uint32_t rejected_get_log() const noexcept { return rejected_get_log_; }
 
  private:
-  void on_message(std::uint8_t seq, const Message& msg) override;
+  AckResult on_message(std::uint8_t seq, const Message& msg) override;
   void on_outcome(std::uint8_t seq, TransferOutcome outcome) override;
 
   // Declaration order matters: endpoint_ is constructed last and refers to the others.

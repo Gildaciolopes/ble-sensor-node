@@ -33,6 +33,14 @@ enum class NackReason : std::uint8_t {
   Busy = 0x05
 };
 
+/// What the receiver did with a delivered, valid reliable frame (second byte of ACK).
+enum class AckResult : std::uint8_t {
+  Ok = 0x00,             // applied (also every LOG_CHUNK and a GET_LOG that starts a transfer)
+  RejectedState = 0x01,  // not allowed in the current sensor state
+  RejectedValue = 0x02,  // a value the device never accepts
+  Busy = 0x03            // GET_LOG while a log transfer is running
+};
+
 enum class SensorState : std::uint8_t { Idle = 0, Monitoring = 1, Alarm = 2, Venting = 3, Cooldown = 4 };
 
 /// True when `type` is one of the MsgType values.
