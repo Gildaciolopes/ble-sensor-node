@@ -133,6 +133,10 @@ A running transfer keeps its chunk size if the MTU changes. The app accepts chun
 (`offset` equal to the bytes received so far, same `total_len`); anything else fails the
 transfer, and a `total_len` larger than the app's buffer is reported as too large.
 
+The C API decodes the finished log for the apps: `bsn_log_record_count(len)` and
+`bsn_log_record_at(data, len, i, &record)` (`parse_log_record` in the core), which fails on an
+out-of-range index or an invalid state code.
+
 ## Reliability rules
 
 - **Reliable frames**: every command (`CMD_*`) and every `LOG_CHUNK` must be acknowledged.

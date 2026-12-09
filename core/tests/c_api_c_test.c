@@ -89,9 +89,28 @@ int main(void) {
   if (bsn_device_get_state(dev, &st) != BSN_OK) return fail("get_state");
   if (st.threshold_ppm != 400) return fail("threshold not applied");
   if (r.outcomes != 1 || r.delivered != 1) return fail("outcome");
-  if (strcmp(bsn_version(), "0.5.0") != 0) return fail("version");
+  if (strcmp(bsn_version(), "0.6.0") != 0) return fail("version");
   if (bsn_crc16(NULL, 0) != 0xFFFF) return fail("crc16");
   if (bsn_client_poll(NULL) != BSN_ERR_NULL) return fail("null client");
+
+  {
+    bsn_conn* conn = bsn_conn_create();
+    bsn_conn_info info;
+    bsn_log_record rec;
+    uint8_t act = 0;
+    const uint8_t log[8] = {1, 0, 0, 0, 1, 2, 0x2C, 0x01};
+    if (conn == NULL) return fail("conn create");
+    if (bsn_conn_handle_event(conn, BSN_CONN_USER_CONNECT, 0, &act) != BSN_OK) return fail("conn event");
+    if (act != BSN_ACT_START_SCAN) return fail("conn action");
+    if (bsn_conn_poll(conn, 10001u, &act) != BSN_OK || act != BSN_ACT_STOP_SCAN) return fail("conn poll");
+    if (bsn_conn_get_info(conn, 10001u, &info) != BSN_OK || info.state != 0) return fail("conn info");
+    if (strcmp(bsn_conn_state_name(info.state), "IDLE") != 0) return fail("conn state name");
+    bsn_conn_destroy(conn);
+    if (bsn_log_record_count(sizeof log) != 1) return fail("log count");
+    if (bsn_log_record_at(log, sizeof log, 0, &rec) != BSN_OK || rec.ppm != 300 || rec.uptime_s != 1)
+      return fail("log record");
+    if (strcmp(bsn_sensor_state_name(rec.to_state), "ALARM") != 0) return fail("sensor state name");
+  }
 
   bsn_client_destroy(cli);
   bsn_device_destroy(dev);

@@ -8,6 +8,7 @@
 #include <new>
 
 #include "bsn/clock.hpp"
+#include "bsn/connection.hpp"
 #include "bsn/crc16.hpp"
 #include "bsn/device.hpp"
 #include "bsn/endpoint.hpp"
@@ -175,9 +176,13 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
   }
 };
 
+struct bsn_conn {
+  bsn::ConnectionMachine machine{};
+};
+
 extern "C" {
 
-const char* bsn_version(void) { return "0.5.0"; }
+const char* bsn_version(void) { return "0.6.0"; }
 
 uint16_t bsn_crc16(const uint8_t* data, size_t len) {
   if (data == nullptr) return bsn::kCrc16Init;
@@ -371,6 +376,83 @@ bsn_status bsn_client_silence_alarm(bsn_client* c, uint8_t* seq_out) {
 bsn_status bsn_client_request_log(bsn_client* c, uint8_t* seq_out) {
   if (c == nullptr) return BSN_ERR_NULL;
   return c->request_log(seq_out);
+}
+
+bsn_conn* bsn_conn_create(void) { return new (std::nothrow) bsn_conn(); }
+
+void bsn_conn_destroy(bsn_conn* c) { delete c; }
+
+bsn_status bsn_conn_handle_event(bsn_conn* c, bsn_conn_event e, uint32_t now_ms, uint8_t* actions_out) {
+  if (c == nullptr) return BSN_ERR_NULL;
+  if (static_cast<unsigned>(e) > static_cast<unsigned>(BSN_CONN_BLUETOOTH_OFF)) return BSN_ERR_INVALID;
+  const std::uint8_t act = c->machine.on_event(static_cast<bsn::ConnEvent>(e), now_ms);
+  if (actions_out != nullptr) *actions_out = act;
+  return BSN_OK;
+}
+
+bsn_status bsn_conn_poll(bsn_conn* c, uint32_t now_ms, uint8_t* actions_out) {
+  if (c == nullptr) return BSN_ERR_NULL;
+  const std::uint8_t act = c->machine.poll(now_ms);
+  if (actions_out != nullptr) *actions_out = act;
+  return BSN_OK;
+}
+
+bsn_status bsn_conn_get_info(const bsn_conn* c, uint32_t now_ms, bsn_conn_info* out) {
+  if (c == nullptr || out == nullptr) return BSN_ERR_NULL;
+  out->state = static_cast<std::uint8_t>(c->machine.state());
+  out->attempt = c->machine.attempt();
+  out->retry_in_ms = c->machine.retry_in_ms(now_ms);
+  out->rejected_events = c->machine.rejected_events();
+  return BSN_OK;
+}
+
+const char* bsn_conn_state_name(uint8_t state) {
+  switch (state) {
+    case 0:
+      return "IDLE";
+    case 1:
+      return "SCANNING";
+    case 2:
+      return "CONNECTING";
+    case 3:
+      return "DISCOVERING";
+    case 4:
+      return "READY";
+    case 5:
+      return "RECONNECT_WAIT";
+    default:
+      return "?";
+  }
+}
+
+size_t bsn_log_record_count(size_t len) { return len / bsn::EventLog::kRecordSize; }
+
+bsn_status bsn_log_record_at(const uint8_t* data, size_t len, size_t i, bsn_log_record* out) {
+  if (data == nullptr || out == nullptr) return BSN_ERR_NULL;
+  bsn::LogRecord r{};
+  if (!bsn::parse_log_record(data, len, i, r)) return BSN_ERR_INVALID;
+  out->uptime_s = r.uptime_s;
+  out->from_state = static_cast<std::uint8_t>(r.from);
+  out->to_state = static_cast<std::uint8_t>(r.to);
+  out->ppm = r.ppm;
+  return BSN_OK;
+}
+
+const char* bsn_sensor_state_name(uint8_t state) {
+  switch (state) {
+    case 0:
+      return "IDLE";
+    case 1:
+      return "MONITORING";
+    case 2:
+      return "ALARM";
+    case 3:
+      return "VENTING";
+    case 4:
+      return "COOLDOWN";
+    default:
+      return "?";
+  }
 }
 
 }  // extern "C"

@@ -6,7 +6,7 @@ changes), `swift test`, `make ios-test` (BSNKit tests on an iPhone simulator), `
 
 ## Phase 1: Core (C++, blocks Phase 2)
 
-- [ ] T001 [US2][US5] `core/include/bsn/connection.hpp` + `core/src/connection.cpp` +
+- [x] T001 [US2][US5] `core/include/bsn/connection.hpp` + `core/src/connection.cpp` +
   `core/tests/connection_test.cpp` per [contracts/connection-api.md](contracts/connection-api.md):
   every row of the transition table, every rejected event per state (count, no change), backoff
   sequence 1/2/4/8/16/30/30 s, attempt reset on READY and IDLE, scan timeout to IDLE vs

@@ -39,4 +39,8 @@ class EventLog {
   std::size_t count_ = 0;
 };
 
+/// Decodes record `i` of a serialized log (8 bytes each). False if out of range or a state code
+/// is invalid.
+bool parse_log_record(const std::uint8_t* data, std::size_t len, std::size_t i, LogRecord& out) noexcept;
+
 }  // namespace bsn

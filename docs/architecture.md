@@ -20,8 +20,9 @@ for the macOS simulator, a **client** handle (reliable endpoint + log reassembly
 app, and helpers (`bsn_version`, `bsn_crc16`, `bsn_format_frame`). Bytes and time go through
 callbacks with a user context; events come back through callbacks. Handles are allocated once
 in `create` with non-throwing `new`; nothing allocates afterwards, every call is `NULL`-safe and
-returns a status code, and no exception can cross the boundary. A plain C test compiles the
-header as C99.
+returns a status code, and no exception can cross the boundary. A **connection machine** handle (`bsn_conn`) holds the central's connection state, timeouts and
+backoff, and log records are decoded with `bsn_log_record_at`. A plain C test compiles the header
+as C99.
 
 ### Swift package and the macOS simulator
 
