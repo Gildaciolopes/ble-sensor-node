@@ -71,6 +71,10 @@ Start `sim-macos` (BSNSimulator) on the Mac, then:
 | 9 | Relaunch the Mac app | iPhone returns to READY; attempt back to 0, backoff reset |
 | 10 | Tap Disconnect | State IDLE |
 | 11 | Turn Bluetooth off on the iPhone | State IDLE and Bluetooth shows Off |
-| 12 | Turn Bluetooth on, Connect, then enable Drop 30% in the Mac fault panel and send commands | Commands still delivered; the retransmissions counter on the Mac grows |
+| 12 | Turn Bluetooth on, Connect, then enable Drop 30% in the Mac fault panel and send commands | Commands still delivered, some after 1–3 s: a lost write or ACK costs the iPhone a 0.5 s timeout and a resend. The Drop counters on the Mac (out / in) grow. The Mac's *Retransmissions* counter stays put: it counts only the device's own resends (log chunks), not the iPhone's |
 
 Hardware results are only claimed once the owner has run this table on a physical iPhone.
+
+Last manual run of the steps the UI tests do not cover (fan on and silence during an alarm,
+Bluetooth off, commands under 30% drop): 2026-12-09, iPhone 15 (iOS 26.7.3) ↔ MacBook (macOS
+26.4), all passed; no command failed under drop.
