@@ -1,0 +1,42 @@
+# wokwi-cli automation scenario for the UART (esp32dev) build.
+# Run by CI (job `wokwi`: push to main or a manual run) and locally with:
+#   wokwi-cli --scenario wokwi/scenario.yaml .      (from firmware/, needs WOKWI_CLI_TOKEN)
+#
+# Wokwi scenarios cannot move the gas sensor (it has no automation control; its `ppm` is a static
+# diagram attribute), so the scenario drives the state machine through the threshold instead:
+# that checks the hex command path, the ACKs, the sensor machine and the buzzer/fan GPIOs without
+# depending on the sensor's analog curve.
+name: BSN firmware smoke test
+version: 1
+author: BLE Sensor Node
+
+steps:
+  # Boot: decoded TELEMETRY lines on the serial port.
+  - wait-serial: 'TELEMETRY'
+
+  # CMD_SET_THRESHOLD seq=0 value=2000ppm (above any reading), typed as a hex line.
+  - write-serial: "A50110000200D00783DB\n"
+  - wait-serial: 'ACK seq=0'
+
+  # After the 10 s warm-up the reading is below the threshold: MONITORING, buzzer off.
+  - wait-serial: 'state=MONITORING'
+  - expect-pin:
+      part-id: esp
+      name: '25'
+      value: 0
+
+  # CMD_SET_THRESHOLD seq=1 value=100ppm: the reading is now above it.
+  - write-serial: "A501100102006400FCD3\n"
+  - wait-serial: 'ACK seq=1'
+
+  # ALARM turns the buzzer (GPIO25) on; after the 2 s auto-vent, VENTING turns the fan (GPIO26) on.
+  - wait-serial: 'state=ALARM'
+  - expect-pin:
+      part-id: esp
+      name: '25'
+      value: 1
+  - wait-serial: 'state=VENTING'
+  - expect-pin:
+      part-id: esp
+      name: '26'
+      value: 1

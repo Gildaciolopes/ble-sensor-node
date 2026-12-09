@@ -24,7 +24,7 @@ The device logic lives in a hardware-independent C++ core. The same core runs on
 | Target | Transport | Hardware needed |
 |---|---|---|
 | **macOS device simulator** (Swift + `CBPeripheralManager`) | **Real BLE** (the Mac's radio acts as the device) | none: any Mac |
-| **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | BLE on real boards, **UART** in the [Wokwi](https://wokwi.com) simulator | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
+| **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | **UART** in the [Wokwi](https://wokwi.com) simulator; BLE (NimBLE) build-only, não testado em hardware | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
 | **Host tests** (GoogleTest, macOS/Clang + Linux/GCC in Docker) | In-memory link with fault injection (drop / duplicate / reorder / corrupt) | none |
 
 Clients:
@@ -71,7 +71,10 @@ flowchart LR
       2026-12-09 by [hardware-in-the-loop UI tests](ios-app/README.md#hardware-in-the-loop-test)
       on an iPhone 15 (iOS 26.7.3) against the macOS simulator: connect, live telemetry, a
       threshold command, log download, and reconnect with backoff after the device app restarts
-- [ ] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART (Wokwi) and BLE (NimBLE)
+- [x] ESP32 firmware: gas sensor, buzzer, fan, protocol over UART, checked in the Wokwi simulator
+      by a CI scenario (hex command → ACK, MONITORING → ALARM with the buzzer pin high → VENTING
+      with the fan pin high); helpers host-tested with `pio test -e native`
+- [ ] ESP32 over BLE (NimBLE): **build-only, não testado em hardware** (compiles in CI; no board)
 
 ## Build and test
 

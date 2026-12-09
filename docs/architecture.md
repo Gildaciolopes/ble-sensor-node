@@ -51,6 +51,19 @@ on an iPhone simulator in CI. On real hardware, UI tests on a physical iPhone ru
 `sim-macos` (`scripts/hil-ios.sh`). When a device app stops, macOS keeps the BLE link and only
 removes the GATT service, so the adapter treats an invalidated service as a lost link.
 
+### ESP32 firmware
+
+`core/library.json` makes the core a local PlatformIO library (`c_api.cpp` excluded, so the
+firmware never allocates; core warnings are errors there too). `firmware/src/main.cpp` builds a
+`DeviceNode` with an Arduino clock, samples the gas sensor ADC every 100 ms (`adc_to_ppm`: a
+simulated linear calibration, 0–4095 → 0–1000 ppm), and mirrors the sensor machine's buzzer and
+fan outputs to GPIOs. The transport is chosen at build time: `esp32dev` uses the UART adapter
+(hex lines, for Wokwi) and `esp32dev-ble` the NimBLE adapter (same GATT and routing as
+`sim-macos`; NimBLE callbacks only queue bytes, `loop()` feeds the core under a mutex). Pure
+helpers in `firmware/lib/bsn_fw/` (hex line codec, routing, ppm mapping, output mirroring) are
+tested on the host with `pio test -e native`. A Wokwi scenario (`firmware/wokwi/scenario.yaml`)
+runs the UART build in CI on pushes to `main`.
+
 ## Decisions
 
 | # | Decision | Why |

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:  # manual run, e.g. the Wokwi scenario on a branch
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -38,15 +39,52 @@ jobs:
           path: |
             ~/.cache/pip
             ~/.platformio/.cache
-          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio.ini') }}
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio.ini', 'core/library.json') }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install PlatformIO
         run: pip install --upgrade platformio
-      - name: Build firmware
+      - name: Build firmware (UART for Wokwi, NimBLE build-only)
         working-directory: firmware
-        run: pio run
+        run: pio run -e esp32dev -e esp32dev-ble
+      - name: Host tests for the firmware helpers
+        working-directory: firmware
+        run: pio test -e native
+
+  wokwi:
+    name: Wokwi scenario (push to main or manual run)
+    needs: firmware
+    # Free tier: 50 simulation minutes per month, so not on every pull request.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
+    steps:
+      - name: Skip notice
+        if: env.WOKWI_CLI_TOKEN == ''
+        run: echo "WOKWI_CLI_TOKEN secret not set, skipping the Wokwi scenario."
+      - uses: actions/checkout@v4
+        if: env.WOKWI_CLI_TOKEN != ''
+      - uses: actions/setup-python@v5
+        if: env.WOKWI_CLI_TOKEN != ''
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        if: env.WOKWI_CLI_TOKEN != ''
+        run: pip install --upgrade platformio
+      - name: Build firmware (UART)
+        if: env.WOKWI_CLI_TOKEN != ''
+        working-directory: firmware
+        run: pio run -e esp32dev
+      - name: Run the Wokwi scenario
+        if: env.WOKWI_CLI_TOKEN != ''
+        uses: wokwi/wokwi-ci-action@v1
+        with:
+          token: ${{ secrets.WOKWI_CLI_TOKEN }}
+          path: firmware
+          scenario: wokwi/scenario.yaml
+          timeout: 60000
 
   macos:
     name: macOS (SwiftPM tests, unsigned app build)

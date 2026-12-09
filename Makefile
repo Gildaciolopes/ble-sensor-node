@@ -2,7 +2,7 @@ BUILD_DIR ?= build
 CLANG_FORMAT ?= uvx clang-format==23.1.5
 # Use an installed PlatformIO, else run it through uv (pip --user is blocked by PEP 668 on macOS).
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
-CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
+CPP_SOURCES := $(shell find core firmware/src firmware/lib firmware/test tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
 .PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios
 
@@ -52,7 +52,7 @@ format:
 	$(CLANG_FORMAT) -i $(CPP_SOURCES)
 
 firmware:
-	cd firmware && $(PIO) run
+	cd firmware && $(PIO) run -e esp32dev -e esp32dev-ble && $(PIO) test -e native
 
 clean:
 	rm -rf $(BUILD_DIR) firmware/.pio
