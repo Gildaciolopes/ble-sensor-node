@@ -19,7 +19,7 @@ typedef enum bsn_status {
   BSN_ERR_NO_MEMORY = 4
 } bsn_status;
 
-const char* bsn_version(void);                       /* e.g. "0.5.0" */
+const char* bsn_version(void);                       /* e.g. "0.6.0" */
 uint16_t bsn_crc16(const uint8_t* data, size_t len); /* NULL with len 0 -> 0xFFFF */
 /* Formats one complete frame as the bsn-decode line (docs/protocol.md, "Human-readable form").
    Returns the line length (without NUL) a big enough buffer would hold, or 0 if `frame` is not
@@ -100,6 +100,51 @@ bsn_status bsn_client_set_fan(bsn_client* c, bool on, uint8_t* seq_out);
 bsn_status bsn_client_silence_alarm(bsn_client* c, uint8_t* seq_out);
 /* BUSY if a log transfer is in progress */
 bsn_status bsn_client_request_log(bsn_client* c, uint8_t* seq_out);
+
+/* ---- connection machine (iOS central) ---- */
+typedef struct bsn_conn bsn_conn;
+typedef enum bsn_conn_event {
+  BSN_CONN_USER_CONNECT = 0,
+  BSN_CONN_USER_DISCONNECT,
+  BSN_CONN_DEVICE_FOUND,
+  BSN_CONN_CONNECTED,
+  BSN_CONN_CONNECT_FAILED,
+  BSN_CONN_DISCOVERY_DONE,
+  BSN_CONN_DISCOVERY_FAILED,
+  BSN_CONN_LINK_LOST,
+  BSN_CONN_BLUETOOTH_OFF
+} bsn_conn_event;
+/* state values: 0 IDLE 1 SCANNING 2 CONNECTING 3 DISCOVERING 4 READY 5 RECONNECT_WAIT */
+/* Action bits returned by handle_event/poll; the platform executes them in this order. */
+#define BSN_ACT_STOP_SCAN 1u
+#define BSN_ACT_CANCEL_CONNECTION 2u
+#define BSN_ACT_START_SCAN 4u
+#define BSN_ACT_CONNECT 8u
+#define BSN_ACT_DISCOVER 16u
+#define BSN_ACT_RESET_SESSION 32u /* new link: call bsn_client_reset */
+#define BSN_ACT_LINK_DOWN 64u     /* link lost: call bsn_client_link_lost */
+typedef struct bsn_conn_info {
+  uint8_t state;
+  uint32_t attempt, retry_in_ms, rejected_events;
+} bsn_conn_info;
+bsn_conn* bsn_conn_create(void); /* default timings: 10 s timeouts, backoff 1 s..30 s */
+void bsn_conn_destroy(bsn_conn* c);
+/* actions_out may be NULL. BSN_ERR_INVALID if `e` is not a bsn_conn_event value. */
+bsn_status bsn_conn_handle_event(bsn_conn* c, bsn_conn_event e, uint32_t now_ms, uint8_t* actions_out);
+bsn_status bsn_conn_poll(bsn_conn* c, uint32_t now_ms, uint8_t* actions_out);
+bsn_status bsn_conn_get_info(const bsn_conn* c, uint32_t now_ms, bsn_conn_info* out);
+const char* bsn_conn_state_name(uint8_t state); /* "IDLE"... ; "?" if unknown */
+
+/* ---- log records and names ---- */
+typedef struct bsn_log_record {
+  uint32_t uptime_s;
+  uint8_t from_state, to_state;
+  uint16_t ppm;
+} bsn_log_record;
+size_t bsn_log_record_count(size_t len); /* len / 8 */
+/* BSN_ERR_INVALID if `i` is out of range or a state code is invalid. */
+bsn_status bsn_log_record_at(const uint8_t* data, size_t len, size_t i, bsn_log_record* out);
+const char* bsn_sensor_state_name(uint8_t state); /* "IDLE".."COOLDOWN"; "?" if unknown */
 
 #ifdef __cplusplus
 }

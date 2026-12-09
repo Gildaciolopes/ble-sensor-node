@@ -8,6 +8,7 @@ add_library(bsn_core
   src/event_log.cpp
   src/log_transfer.cpp
   src/sensor.cpp
+  src/connection.cpp
   src/device.cpp
   src/c_api.cpp
   src/format.cpp
@@ -42,6 +43,7 @@ if(BSN_BUILD_TESTS)
     tests/event_log_test.cpp
     tests/log_transfer_test.cpp
     tests/sensor_test.cpp
+    tests/connection_test.cpp
     tests/device_test.cpp
     tests/c_api_test.cpp
     tests/format_test.cpp

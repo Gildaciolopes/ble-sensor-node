@@ -1,12 +1,55 @@
-# ios-app (planned)
+# ios-app: BSN Monitor
 
-Swift + SwiftUI app using `CoreBluetooth` in the central role.
+SwiftUI iPhone app (iOS 17+) that acts as the BLE central for the BSN sensor node. It is a thin
+`CoreBluetooth` adapter (`Sources/CoreBluetoothCentral.swift`) plus a SwiftUI screen. Every
+decision (connection state machine with reconnect backoff, frame client with retransmission, log
+download) lives in the portable C++ core, reached through `BSNKit` (`CentralController`).
 
-- Connection state machine from [docs/state-machines.md](../docs/state-machines.md):
-  scan → connect → discover → ready, with reconnect backoff.
-- Live telemetry (ppm, sensor state), commands (threshold, fan, silence alarm) and event-log
-  download through the chunked transfer.
-- Frame encoding/decoding shared with the device through the C++ core (C API).
+Shows: connection state with attempt and retry countdown, live ppm and sensor state, controls
+(threshold, fan on, silence alarm), device status and the event log download.
 
-Runs on a physical iPhone only: the iOS Simulator has no Bluetooth. A free Apple ID is enough to
-install it on your own device (the profile expires after 7 days).
+## Build
+
+The Xcode project is generated from `project.yml` (needs [XcodeGen](https://github.com/yonaskolb/XcodeGen))
+and is not committed.
+
+```bash
+make ios-app     # unsigned build for the iOS Simulator
+make ios-test    # BSNKit tests on an iOS Simulator
+```
+
+### Simulator (UI only)
+
+The iOS Simulator has no Bluetooth: the app builds and runs, shows "Bluetooth: Unsupported" or
+off, and cannot connect. Use it to check the layout only.
+
+### Your iPhone
+
+1. `cp ios-app/Config/Local.xcconfig.example ios-app/Config/Local.xcconfig` and set
+   `DEVELOPMENT_TEAM` to your team ID. A free personal team (Apple ID) is enough. The file is
+   git-ignored; never commit it.
+2. `cd ios-app && xcodegen generate && open BSNMonitor.xcodeproj`.
+3. Select your iPhone as the run destination and press Run.
+4. On the iPhone: enable Developer Mode (Settings → Privacy & Security → Developer Mode), and
+   trust the developer in Settings → General → VPN & Device Management.
+
+## Manual test: Mac simulator ↔ iPhone
+
+Start `sim-macos` (BSNSimulator) on the Mac, then:
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Tap Connect on the iPhone | State goes SCANNING → CONNECTING → DISCOVERING → READY within 10 s; live ppm updates |
+| 2 | Move the ppm slider on the Mac | iPhone ppm follows |
+| 3 | Set threshold 400, tap Send threshold | Last command "delivered"; Device status threshold shows 400 |
+| 4 | Press Leak on the Mac | iPhone state badge goes ALARM |
+| 5 | Within 2 s of ALARM, tap Fan on | "delivered"; state VENTING and fan on. If you miss the window the device vents on its own after 2 s (same result; the fan command is then delivered but ignored) |
+| 6 | Press Normal on the Mac, wait for MONITORING (~30 s of COOLDOWN), press Leak again and tap Silence alarm within 2 s | "delivered"; the Mac shows the buzzer off while the state stays ALARM until auto-vent |
+| 7 | Tap Download log | Log shows Done with N records and the list is filled |
+| 8 | Quit the Mac app | Within a few seconds (iOS notices the lost link): RECONNECT_WAIT 1 s, then SCANNING for up to 10 s, then RECONNECT_WAIT 2 s, 4 s…; attempt grows |
+| 9 | Relaunch the Mac app | iPhone returns to READY; attempt back to 0, backoff reset |
+| 10 | Tap Disconnect | State IDLE |
+| 11 | Turn Bluetooth off on the iPhone | State IDLE and Bluetooth shows Off |
+| 12 | Turn Bluetooth on, Connect, then enable Drop 30% in the Mac fault panel and send commands | Commands still delivered; the retransmissions counter on the Mac grows |
+
+Hardware results are only claimed once the owner has run this table on a physical iPhone.

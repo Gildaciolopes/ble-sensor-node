@@ -39,4 +39,17 @@ void EventLog::clear() noexcept {
   count_ = 0;
 }
 
+bool parse_log_record(const std::uint8_t* data, std::size_t len, std::size_t i, LogRecord& out) noexcept {
+  if (data == nullptr || i >= len / EventLog::kRecordSize) return false;
+  const std::uint8_t* p = data + i * EventLog::kRecordSize;
+  const std::uint8_t last = static_cast<std::uint8_t>(SensorState::Cooldown);
+  if (p[4] > last || p[5] > last) return false;
+  out.uptime_s = static_cast<std::uint32_t>(p[0]) | (static_cast<std::uint32_t>(p[1]) << 8U) |
+                 (static_cast<std::uint32_t>(p[2]) << 16U) | (static_cast<std::uint32_t>(p[3]) << 24U);
+  out.from = static_cast<SensorState>(p[4]);
+  out.to = static_cast<SensorState>(p[5]);
+  out.ppm = static_cast<std::uint16_t>(p[6] | (p[7] << 8U));
+  return true;
+}
+
 }  // namespace bsn

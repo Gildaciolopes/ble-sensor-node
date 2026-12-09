@@ -79,4 +79,45 @@ TEST(EventLog, ClearEmpties) {
   EXPECT_EQ(log.at(0).uptime_s, 5U);
 }
 
+TEST(EventLog, ParseRoundTripsWithSerialize) {
+  EventLog log;
+  for (std::uint32_t t = 0; t < 70; ++t) {
+    log.append(LogRecord{t * 1000U + 0x01020304U, static_cast<SensorState>(t % 5U),
+                         static_cast<SensorState>((t + 1U) % 5U), static_cast<std::uint16_t>(t * 1000U)});
+  }
+  std::array<std::uint8_t, EventLog::kMaxBytes> bytes{};
+  const std::size_t n = log.serialize(bytes.data(), bytes.size());
+  ASSERT_EQ(n, EventLog::kMaxBytes);
+  for (std::size_t i = 0; i < log.size(); ++i) {
+    LogRecord out{};
+    ASSERT_TRUE(bsn::parse_log_record(bytes.data(), n, i, out));
+    const LogRecord want = log.at(i);
+    EXPECT_EQ(out.uptime_s, want.uptime_s);
+    EXPECT_EQ(out.from, want.from);
+    EXPECT_EQ(out.to, want.to);
+    EXPECT_EQ(out.ppm, want.ppm);
+  }
+}
+
+TEST(EventLog, ParseRejectsOutOfRangeAndBadStateCodes) {
+  EventLog log;
+  log.append(rec(1));
+  log.append(rec(2));
+  std::array<std::uint8_t, 16> bytes{};
+  ASSERT_EQ(log.serialize(bytes.data(), bytes.size()), 16U);
+  LogRecord out{};
+  EXPECT_TRUE(bsn::parse_log_record(bytes.data(), 16, 1, out));
+  EXPECT_FALSE(bsn::parse_log_record(bytes.data(), 16, 2, out));
+  EXPECT_FALSE(bsn::parse_log_record(bytes.data(), 15, 1, out));  // partial trailing record
+  EXPECT_FALSE(bsn::parse_log_record(bytes.data(), 0, 0, out));
+  EXPECT_FALSE(bsn::parse_log_record(nullptr, 16, 0, out));
+  auto bad_from = bytes;
+  bad_from[4] = 5;
+  EXPECT_FALSE(bsn::parse_log_record(bad_from.data(), 16, 0, out));
+  auto bad_to = bytes;
+  bad_to[8 + 5] = 0xFF;
+  EXPECT_FALSE(bsn::parse_log_record(bad_to.data(), 16, 1, out));
+  EXPECT_TRUE(bsn::parse_log_record(bad_to.data(), 16, 0, out));
+}
+
 }  // namespace

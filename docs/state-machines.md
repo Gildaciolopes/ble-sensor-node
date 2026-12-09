@@ -50,20 +50,62 @@ stateDiagram-v2
 
 ## Connection (iOS app, central)
 
+Implemented by `ConnectionMachine` (`core/include/bsn/connection.hpp`), a pure state machine: the
+platform feeds it events and the current time, and executes the returned actions. `poll(now)`
+handles timeouts and the backoff and performs at most one transition per call. An event that
+is not allowed in the current state is counted (`rejected_events`) and ignored.
+
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE
-    IDLE --> SCANNING: user taps connect
-    SCANNING --> CONNECTING: device found
-    SCANNING --> IDLE: scan timeout
-    CONNECTING --> DISCOVERING: connected
-    CONNECTING --> RECONNECT_WAIT: failed
-    DISCOVERING --> READY: services + characteristics found, notify on
-    DISCOVERING --> RECONNECT_WAIT: discovery failed
-    READY --> RECONNECT_WAIT: unexpected disconnect
-    RECONNECT_WAIT --> SCANNING: backoff elapsed (1s, 2s, 4s… max 30s)
-    READY --> IDLE: user disconnects
+    IDLE --> SCANNING: UserConnect
+    SCANNING --> CONNECTING: DeviceFound
+    SCANNING --> IDLE: scan timeout, first attempt
+    SCANNING --> RECONNECT_WAIT: scan timeout, reconnecting
+    CONNECTING --> DISCOVERING: Connected
+    CONNECTING --> RECONNECT_WAIT: ConnectFailed, LinkLost, connect timeout
+    DISCOVERING --> READY: DiscoveryDone
+    DISCOVERING --> RECONNECT_WAIT: DiscoveryFailed, LinkLost, discovery timeout
+    READY --> RECONNECT_WAIT: LinkLost
+    RECONNECT_WAIT --> SCANNING: backoff elapsed
+    SCANNING --> IDLE: UserDisconnect, BluetoothOff
+    CONNECTING --> IDLE: UserDisconnect, BluetoothOff
+    DISCOVERING --> IDLE: UserDisconnect, BluetoothOff
+    READY --> IDLE: UserDisconnect, BluetoothOff
+    RECONNECT_WAIT --> IDLE: UserDisconnect, BluetoothOff
 ```
+
+`UserDisconnect` and `BluetoothOff` are accepted in every state except IDLE. A scan that times
+out on the first attempt (`attempt == 0`) ends in IDLE; during a reconnect (`attempt > 0`) it
+counts as another failed attempt and goes back to RECONNECT_WAIT.
+
+| Timeout | Default | Applies to |
+|---|---:|---|
+| Scan | 10 s | SCANNING |
+| Connect | 10 s | CONNECTING |
+| Discovery | 10 s | DISCOVERING |
+
+Entering RECONNECT_WAIT increments `attempt` and waits `min(1 s << (attempt − 1), 30 s)`:
+
+| Attempt | 1 | 2 | 3 | 4 | 5 | 6 | 7+ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Wait | 1 s | 2 s | 4 s | 8 s | 16 s | 30 s | 30 s |
+
+Reaching READY or IDLE resets `attempt` to 0. Times are `uint32` milliseconds compared with the
+wrap-safe `time_reached`.
+
+| Transition | Actions (executed in this order) |
+|---|---|
+| IDLE → SCANNING | StartScan |
+| SCANNING → CONNECTING | StopScan, Connect |
+| scan timeout | StopScan |
+| CONNECTING → DISCOVERING | Discover |
+| CONNECTING/DISCOVERING → RECONNECT_WAIT | CancelConnection |
+| DISCOVERING → READY | ResetSession (new link: client reset) |
+| READY → RECONNECT_WAIT | LinkDown (client link lost) |
+| RECONNECT_WAIT → SCANNING | StartScan |
+| UserDisconnect | StopScan if SCANNING; CancelConnection if CONNECTING, DISCOVERING or READY; LinkDown if READY |
+| BluetoothOff | LinkDown if READY (CoreBluetooth already dropped everything) |
 
 ## Reliable transfer (sender, stop-and-wait)
 

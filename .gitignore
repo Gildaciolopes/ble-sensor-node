@@ -12,3 +12,4 @@ DerivedData/
 .env.*
 *.xcodeproj/
 .swiftpm/
+ios-app/Config/Local.xcconfig

@@ -8,6 +8,7 @@
 #include <new>
 
 #include "bsn/clock.hpp"
+#include "bsn/connection.hpp"
 #include "bsn/crc16.hpp"
 #include "bsn/device.hpp"
 #include "bsn/endpoint.hpp"
@@ -90,6 +91,7 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
         transport(callbacks.write, callbacks.ctx),
         clock(callbacks.now, callbacks.ctx),
         receiver(log_buffer.data(), log_buffer.size()),
+        log_idle_ms(cfg.timeout_ms * (static_cast<std::uint32_t>(cfg.max_retries) + 2U)),
         endpoint(transport, clock, *this, *this, cfg) {}
 
   bsn_status send(const bsn::Message& msg, std::uint8_t* seq_out) noexcept {
@@ -110,6 +112,7 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
     receiver.begin();
     log_pending = true;
     log_seq = endpoint.sender().next_seq();
+    log_deadline = clock.now_ms() + log_idle_ms;
     const bsn_status st = send(bsn::make_get_log(), seq_out);
     if (st != BSN_OK) log_pending = false;
     return st;
@@ -131,7 +134,15 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
   bsn::LogReceiver receiver;
   bool log_pending = false;
   std::uint8_t log_seq = 0;
+  // A download fails when no chunk arrives for this long: longer than the device keeps retrying
+  // one chunk ((1 + max_retries) * timeout), so a device that gave up is detected.
+  std::uint32_t log_idle_ms;
+  std::uint32_t log_deadline = 0;
   bsn::Endpoint endpoint;
+
+  void check_log_timeout() noexcept {
+    if (log_pending && bsn::time_reached(clock.now_ms(), log_deadline)) finish_log(BSN_LOG_FAILED);
+  }
 
  private:
   void on_message(std::uint8_t seq, const bsn::Message& msg) override {
@@ -149,6 +160,7 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
         break;
       case bsn::MsgType::LogChunk:
         if (!log_pending) break;
+        log_deadline = clock.now_ms() + log_idle_ms;
         switch (receiver.on_chunk(msg.log_chunk)) {
           case bsn::LogReceiver::Result::Complete:
             finish_log(BSN_LOG_COMPLETE);
@@ -175,9 +187,13 @@ struct bsn_client final : private bsn::MessageHandler, private bsn::SenderListen
   }
 };
 
+struct bsn_conn {
+  bsn::ConnectionMachine machine{};
+};
+
 extern "C" {
 
-const char* bsn_version(void) { return "0.5.0"; }
+const char* bsn_version(void) { return "0.6.0"; }
 
 uint16_t bsn_crc16(const uint8_t* data, size_t len) {
   if (data == nullptr) return bsn::kCrc16Init;
@@ -336,6 +352,7 @@ bsn_status bsn_client_on_bytes(bsn_client* c, const uint8_t* data, size_t len) {
 bsn_status bsn_client_poll(bsn_client* c) {
   if (c == nullptr) return BSN_ERR_NULL;
   c->endpoint.poll();
+  c->check_log_timeout();
   return BSN_OK;
 }
 
@@ -371,6 +388,83 @@ bsn_status bsn_client_silence_alarm(bsn_client* c, uint8_t* seq_out) {
 bsn_status bsn_client_request_log(bsn_client* c, uint8_t* seq_out) {
   if (c == nullptr) return BSN_ERR_NULL;
   return c->request_log(seq_out);
+}
+
+bsn_conn* bsn_conn_create(void) { return new (std::nothrow) bsn_conn(); }
+
+void bsn_conn_destroy(bsn_conn* c) { delete c; }
+
+bsn_status bsn_conn_handle_event(bsn_conn* c, bsn_conn_event e, uint32_t now_ms, uint8_t* actions_out) {
+  if (c == nullptr) return BSN_ERR_NULL;
+  if (static_cast<unsigned>(e) > static_cast<unsigned>(BSN_CONN_BLUETOOTH_OFF)) return BSN_ERR_INVALID;
+  const std::uint8_t act = c->machine.on_event(static_cast<bsn::ConnEvent>(e), now_ms);
+  if (actions_out != nullptr) *actions_out = act;
+  return BSN_OK;
+}
+
+bsn_status bsn_conn_poll(bsn_conn* c, uint32_t now_ms, uint8_t* actions_out) {
+  if (c == nullptr) return BSN_ERR_NULL;
+  const std::uint8_t act = c->machine.poll(now_ms);
+  if (actions_out != nullptr) *actions_out = act;
+  return BSN_OK;
+}
+
+bsn_status bsn_conn_get_info(const bsn_conn* c, uint32_t now_ms, bsn_conn_info* out) {
+  if (c == nullptr || out == nullptr) return BSN_ERR_NULL;
+  out->state = static_cast<std::uint8_t>(c->machine.state());
+  out->attempt = c->machine.attempt();
+  out->retry_in_ms = c->machine.retry_in_ms(now_ms);
+  out->rejected_events = c->machine.rejected_events();
+  return BSN_OK;
+}
+
+const char* bsn_conn_state_name(uint8_t state) {
+  switch (state) {
+    case 0:
+      return "IDLE";
+    case 1:
+      return "SCANNING";
+    case 2:
+      return "CONNECTING";
+    case 3:
+      return "DISCOVERING";
+    case 4:
+      return "READY";
+    case 5:
+      return "RECONNECT_WAIT";
+    default:
+      return "?";
+  }
+}
+
+size_t bsn_log_record_count(size_t len) { return len / bsn::EventLog::kRecordSize; }
+
+bsn_status bsn_log_record_at(const uint8_t* data, size_t len, size_t i, bsn_log_record* out) {
+  if (data == nullptr || out == nullptr) return BSN_ERR_NULL;
+  bsn::LogRecord r{};
+  if (!bsn::parse_log_record(data, len, i, r)) return BSN_ERR_INVALID;
+  out->uptime_s = r.uptime_s;
+  out->from_state = static_cast<std::uint8_t>(r.from);
+  out->to_state = static_cast<std::uint8_t>(r.to);
+  out->ppm = r.ppm;
+  return BSN_OK;
+}
+
+const char* bsn_sensor_state_name(uint8_t state) {
+  switch (state) {
+    case 0:
+      return "IDLE";
+    case 1:
+      return "MONITORING";
+    case 2:
+      return "ALARM";
+    case 3:
+      return "VENTING";
+    case 4:
+      return "COOLDOWN";
+    default:
+      return "?";
+  }
 }
 
 }  // extern "C"

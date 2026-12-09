@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -29,9 +30,12 @@ struct Rig {
   int log_count = 0;
   bsn_log_result log_result = BSN_LOG_FAILED;
   Packet log_bytes;
+  bool drop_log_chunks = false;  // simulates a device whose LOG_CHUNKs never arrive
 
   static bool dev_write(void* c, const std::uint8_t* d, std::size_t n) {
-    static_cast<Rig*>(c)->to_client.emplace_back(d, d + n);
+    Rig* r = static_cast<Rig*>(c);
+    if (r->drop_log_chunks && n > 2 && d[2] == 0x20) return true;
+    r->to_client.emplace_back(d, d + n);
     return true;
   }
   static bool cli_write(void* c, const std::uint8_t* d, std::size_t n) {
@@ -112,7 +116,7 @@ struct Rig {
 };
 
 TEST(CApi, VersionCrcAndDefaults) {
-  EXPECT_STREQ(bsn_version(), "0.5.0");
+  EXPECT_STREQ(bsn_version(), "0.6.0");
   const std::uint8_t msg[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
   EXPECT_EQ(bsn_crc16(msg, sizeof msg), 0x29B1U);
   EXPECT_EQ(bsn_crc16(nullptr, 0), 0xFFFFU);
@@ -202,6 +206,25 @@ TEST(CApi, BusyWhileCommandInFlightOrLogInProgress) {
   r.run(200);
   EXPECT_EQ(r.log_count, 1);
   EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+}
+
+TEST(CApi, LogDownloadFailsWhenChunksStopArriving) {
+  Rig r;  // client timeout 100 ms, 12 retries -> gives up after 14 * 100 ms without a chunk
+  r.drop_log_chunks = true;
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(1'390);
+  EXPECT_EQ(r.log_count, 0);
+  ASSERT_EQ(r.outcomes.size(), 1U);
+  EXPECT_TRUE(r.outcomes[0].second);  // GET_LOG itself was ACKed
+  r.run(20);
+  ASSERT_EQ(r.log_count, 1);
+  EXPECT_EQ(r.log_result, BSN_LOG_FAILED);
+  r.drop_log_chunks = false;
+  r.run(1'000);  // let the device abandon its transfer
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(200);
+  ASSERT_EQ(r.log_count, 2);
+  EXPECT_EQ(r.log_result, BSN_LOG_COMPLETE);
 }
 
 TEST(CApi, LinkLostDuringLogReportsFailedOnce) {
@@ -327,6 +350,103 @@ bsn_fault_stats fault_stats(const bsn_device* d) {
   bsn_fault_stats s{};
   EXPECT_EQ(bsn_device_get_fault_stats(d, &s), BSN_OK);
   return s;
+}
+
+TEST(CApi, ConnNullSafety) {
+  bsn_conn_info info{};
+  std::uint8_t act = 0xAA;
+  EXPECT_EQ(bsn_conn_handle_event(nullptr, BSN_CONN_USER_CONNECT, 0, &act), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_conn_poll(nullptr, 0, &act), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_conn_get_info(nullptr, 0, &info), BSN_ERR_NULL);
+  bsn_conn* c = bsn_conn_create();
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(bsn_conn_get_info(c, 0, nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_conn_handle_event(c, BSN_CONN_USER_CONNECT, 0, nullptr), BSN_OK);  // actions optional
+  EXPECT_EQ(bsn_conn_poll(c, 0, nullptr), BSN_OK);
+  EXPECT_EQ(bsn_conn_handle_event(c, static_cast<bsn_conn_event>(99), 0, &act), BSN_ERR_INVALID);
+  bsn_conn_destroy(c);
+  bsn_conn_destroy(nullptr);
+}
+
+TEST(CApi, LogRecordAndNameNullSafety) {
+  bsn_log_record rec{};
+  const std::uint8_t data[8] = {};
+  EXPECT_EQ(bsn_log_record_at(nullptr, 8, 0, &rec), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_log_record_at(data, 8, 0, nullptr), BSN_ERR_NULL);
+  EXPECT_EQ(bsn_log_record_at(data, 8, 1, &rec), BSN_ERR_INVALID);
+  EXPECT_EQ(bsn_log_record_count(0), 0U);
+  EXPECT_EQ(bsn_log_record_count(23), 2U);
+  EXPECT_STREQ(bsn_conn_state_name(200), "?");
+  EXPECT_STREQ(bsn_sensor_state_name(200), "?");
+}
+
+TEST(CApi, LogRecordDecodes) {
+  const std::uint8_t data[16] = {0x04, 0x03, 0x02, 0x01, 1, 2, 0x0B, 0x0A,  //
+                                 0x05, 0x00, 0x00, 0x00, 3, 4, 0x2C, 0x01};
+  bsn_log_record rec{};
+  ASSERT_EQ(bsn_log_record_count(sizeof data), 2U);
+  ASSERT_EQ(bsn_log_record_at(data, sizeof data, 0, &rec), BSN_OK);
+  EXPECT_EQ(rec.uptime_s, 0x01020304U);
+  EXPECT_EQ(rec.from_state, 1);
+  EXPECT_EQ(rec.to_state, 2);
+  EXPECT_EQ(rec.ppm, 0x0A0BU);
+  ASSERT_EQ(bsn_log_record_at(data, sizeof data, 1, &rec), BSN_OK);
+  EXPECT_EQ(rec.ppm, 300U);
+  std::uint8_t bad[8] = {0, 0, 0, 0, 9, 0, 0, 0};
+  EXPECT_EQ(bsn_log_record_at(bad, sizeof bad, 0, &rec), BSN_ERR_INVALID);
+  const char* const names[] = {"IDLE", "MONITORING", "ALARM", "VENTING", "COOLDOWN"};
+  for (std::uint8_t i = 0; i < 5; ++i) EXPECT_STREQ(bsn_sensor_state_name(i), names[i]);
+}
+
+TEST(CApi, ConnScriptedReconnect) {
+  bsn_conn* c = bsn_conn_create();
+  ASSERT_NE(c, nullptr);
+  std::uint32_t now = 100;
+  std::uint8_t act = 0;
+  bsn_conn_info info{};
+  auto ev = [&](bsn_conn_event e) { ASSERT_EQ(bsn_conn_handle_event(c, e, now, &act), BSN_OK); };
+  auto state = [&]() {
+    EXPECT_EQ(bsn_conn_get_info(c, now, &info), BSN_OK);
+    return std::string(bsn_conn_state_name(info.state));
+  };
+  EXPECT_EQ(state(), "IDLE");
+  ev(BSN_CONN_USER_CONNECT);
+  EXPECT_EQ(act, BSN_ACT_START_SCAN);
+  EXPECT_EQ(state(), "SCANNING");
+  ev(BSN_CONN_DEVICE_FOUND);
+  EXPECT_EQ(act, BSN_ACT_STOP_SCAN | BSN_ACT_CONNECT);
+  ev(BSN_CONN_CONNECTED);
+  EXPECT_EQ(act, BSN_ACT_DISCOVER);
+  EXPECT_EQ(state(), "DISCOVERING");
+  ev(BSN_CONN_DISCOVERY_DONE);
+  EXPECT_EQ(act, BSN_ACT_RESET_SESSION);
+  EXPECT_EQ(state(), "READY");
+  ev(BSN_CONN_LINK_LOST);
+  EXPECT_EQ(act, BSN_ACT_LINK_DOWN);
+  EXPECT_EQ(state(), "RECONNECT_WAIT");
+  EXPECT_EQ(info.attempt, 1U);
+  EXPECT_EQ(info.retry_in_ms, 1'000U);
+  now += 400;
+  ASSERT_EQ(bsn_conn_poll(c, now, &act), BSN_OK);
+  EXPECT_EQ(act, 0U);
+  EXPECT_EQ(state(), "RECONNECT_WAIT");
+  EXPECT_EQ(info.retry_in_ms, 600U);
+  now += 600;
+  ASSERT_EQ(bsn_conn_poll(c, now, &act), BSN_OK);
+  EXPECT_EQ(act, BSN_ACT_START_SCAN);
+  ev(BSN_CONN_DEVICE_FOUND);
+  ev(BSN_CONN_CONNECTED);
+  ev(BSN_CONN_DISCOVERY_DONE);
+  EXPECT_EQ(state(), "READY");
+  EXPECT_EQ(info.attempt, 0U);
+  ev(BSN_CONN_USER_CONNECT);  // rejected in READY
+  EXPECT_EQ(act, 0U);
+  EXPECT_EQ(state(), "READY");
+  EXPECT_EQ(info.rejected_events, 1U);
+  ev(BSN_CONN_BLUETOOTH_OFF);
+  EXPECT_EQ(act, BSN_ACT_LINK_DOWN);
+  EXPECT_EQ(state(), "IDLE");
+  bsn_conn_destroy(c);
 }
 
 }  // namespace
