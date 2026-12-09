@@ -30,9 +30,12 @@ struct Rig {
   int log_count = 0;
   bsn_log_result log_result = BSN_LOG_FAILED;
   Packet log_bytes;
+  bool drop_log_chunks = false;  // simulates a device whose LOG_CHUNKs never arrive
 
   static bool dev_write(void* c, const std::uint8_t* d, std::size_t n) {
-    static_cast<Rig*>(c)->to_client.emplace_back(d, d + n);
+    Rig* r = static_cast<Rig*>(c);
+    if (r->drop_log_chunks && n > 2 && d[2] == 0x20) return true;
+    r->to_client.emplace_back(d, d + n);
     return true;
   }
   static bool cli_write(void* c, const std::uint8_t* d, std::size_t n) {
@@ -203,6 +206,25 @@ TEST(CApi, BusyWhileCommandInFlightOrLogInProgress) {
   r.run(200);
   EXPECT_EQ(r.log_count, 1);
   EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+}
+
+TEST(CApi, LogDownloadFailsWhenChunksStopArriving) {
+  Rig r;  // client timeout 100 ms, 12 retries -> gives up after 14 * 100 ms without a chunk
+  r.drop_log_chunks = true;
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(1'390);
+  EXPECT_EQ(r.log_count, 0);
+  ASSERT_EQ(r.outcomes.size(), 1U);
+  EXPECT_TRUE(r.outcomes[0].second);  // GET_LOG itself was ACKed
+  r.run(20);
+  ASSERT_EQ(r.log_count, 1);
+  EXPECT_EQ(r.log_result, BSN_LOG_FAILED);
+  r.drop_log_chunks = false;
+  r.run(1'000);  // let the device abandon its transfer
+  EXPECT_EQ(bsn_client_request_log(r.cli, nullptr), BSN_OK);
+  r.run(200);
+  ASSERT_EQ(r.log_count, 2);
+  EXPECT_EQ(r.log_result, BSN_LOG_COMPLETE);
 }
 
 TEST(CApi, LinkLostDuringLogReportsFailedOnce) {

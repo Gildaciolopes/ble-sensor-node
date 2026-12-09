@@ -131,7 +131,10 @@ Data bytes per chunk are `min(ATT_MTU − 15, 502)`: 3 bytes of ATT header, 8 of
 
 A running transfer keeps its chunk size if the MTU changes. The app accepts chunks only in order
 (`offset` equal to the bytes received so far, same `total_len`); anything else fails the
-transfer, and a `total_len` larger than the app's buffer is reported as too large.
+transfer, and a `total_len` larger than the app's buffer is reported as too large. The app also gives up when
+no chunk arrives for `(max_retries + 2) × timeout` (3.5 s with the defaults), longer than the
+device keeps retrying one chunk, so a device that abandoned the transfer never leaves the app
+waiting.
 
 The C API decodes the finished log for the apps: `bsn_log_record_count(len)` and
 `bsn_log_record_at(data, len, i, &record)` (`parse_log_record` in the core), which fails on an
