@@ -17,9 +17,11 @@ using bsnfw::HexLineReader;
 namespace {
 
 HexEvent feed_all(HexLineReader& r, const std::string& text) {
+  // The last event other than None (the LF of a CRLF yields None after the line's result).
   HexEvent last = HexEvent::None;
   for (const char c : text) {
-    last = r.feed(c);
+    const HexEvent e = r.feed(c);
+    if (e != HexEvent::None) last = e;
   }
   return last;
 }
@@ -48,6 +50,21 @@ void test_hex_valid_line() {
 void test_hex_separators_prefix_and_case() {
   HexLineReader r;
   TEST_ASSERT_EQUAL(HexEvent::Bytes, feed_all(r, "0xa5 01:10,00\t02 0x00 90 01 89 b6\r\n"));
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(kSetThreshold400, r.bytes(), sizeof kSetThreshold400);
+}
+
+void test_hex_cr_only_ends_a_line() {
+  HexLineReader r;
+  TEST_ASSERT_EQUAL(HexEvent::Bytes, feed_all(r, "A50110000200900189B6\r"));
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(kSetThreshold400, r.bytes(), sizeof kSetThreshold400);
+  TEST_ASSERT_EQUAL(HexEvent::Bytes, feed_all(r, "A50110000200900189B6\r\n"));
+  TEST_ASSERT_EQUAL_UINT(sizeof kSetThreshold400, r.size());
+}
+
+void test_hex_device_output_line_can_be_pasted_back() {
+  HexLineReader r;
+  TEST_ASSERT_EQUAL(HexEvent::Bytes,
+                    feed_all(r, "> A50110000200900189B6  # CMD SET_THRESHOLD seq=0 value=400ppm crc=OK\n"));
   TEST_ASSERT_EQUAL_UINT8_ARRAY(kSetThreshold400, r.bytes(), sizeof kSetThreshold400);
 }
 
@@ -257,6 +274,8 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_hex_valid_line);
   RUN_TEST(test_hex_separators_prefix_and_case);
+  RUN_TEST(test_hex_cr_only_ends_a_line);
+  RUN_TEST(test_hex_device_output_line_can_be_pasted_back);
   RUN_TEST(test_hex_comment_is_ignored);
   RUN_TEST(test_hex_blank_and_comment_only_lines_yield_nothing);
   RUN_TEST(test_hex_odd_digit_count_is_rejected);

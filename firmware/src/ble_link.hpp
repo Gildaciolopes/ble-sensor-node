@@ -39,6 +39,9 @@ class BleLink final : public bsn::Transport {
  private:
   static constexpr std::size_t kRxCapacity = 1024;
 
+  /// Empties the command ring. Call with the node lock held.
+  void clear_rx();
+
   bsn::DeviceNode* node_ = nullptr;
   volatile bool connected_ = false;
   SemaphoreHandle_t mutex_ = nullptr;

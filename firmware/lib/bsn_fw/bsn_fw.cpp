@@ -14,12 +14,19 @@ int hex_value(char c) noexcept {
   return -1;
 }
 
-bool is_separator(char c) noexcept { return c == ' ' || c == '\t' || c == '\r' || c == ':' || c == ','; }
+// '>' lets a device output line ("> A5 01 ...  # ...") be pasted back as input.
+bool is_separator(char c) noexcept { return c == ' ' || c == '\t' || c == ':' || c == ',' || c == '>'; }
 
 }  // namespace
 
 HexEvent HexLineReader::feed(char c) noexcept {
-  if (c == '\n') {
+  // CR, LF or CRLF end a line.
+  const bool lf_after_cr = c == '\n' && prev_cr_;
+  prev_cr_ = c == '\r';
+  if (lf_after_cr) {
+    return HexEvent::None;
+  }
+  if (c == '\n' || c == '\r') {
     return finish_line();
   }
   if (in_comment_ || overflow_) {

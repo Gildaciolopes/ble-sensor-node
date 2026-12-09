@@ -51,10 +51,13 @@ Wokwi has no Bluetooth, so the simulated board talks over UART.
 2. Open `firmware/` in VS Code with the Wokwi extension and run "Wokwi: Start Simulator" (or upload
    `diagram.json` and the built firmware at wokwi.com).
 3. In the serial monitor you see one decoded line per frame, for example:
-   `> A5...  # TELEMETRY seq=0 ppm=0 state=MONITORING uptime=11s crc=OK`
+   `> A501010907007603010A0000003EE2  # TELEMETRY seq=9 ppm=886 state=MONITORING uptime=10s crc=OK`
    (the first lines say `IDLE` during the 10 s warm-up).
-4. Move the gas sensor slider up: the state goes to `ALARM` (buzzer on), then `VENTING` after 2 s
-   (fan LED on).
+4. The Wokwi gas sensor starts at its default 400 ppm, whose analog output this firmware's
+   simulated linear scale reads as about 886 "ppm" (a real MQ2 needs calibration). That is above
+   the default threshold of 300, so right after the warm-up the state goes to `ALARM` (buzzer on)
+   and then `VENTING` after 2 s (fan LED on). Click the gas sensor and lower its ppm to bring the
+   reading down; the state goes to `COOLDOWN` and, after 30 s, back to `MONITORING`.
 5. Type a command as a hex line in the serial monitor input and press Enter:
 
    ```text
@@ -66,14 +69,23 @@ Wokwi has no Bluetooth, so the simulated board talks over UART.
    The device answers with `> ...  # ACK seq=0 acked=0 crc=OK` and applies the command. You can use
    `bsn-decode` or the frame encoder in the core tests to produce more lines.
 
+The CI scenario (`wokwi/scenario.yaml`) cannot move the gas sensor (Wokwi offers no automation
+control for it), so it drives the states with two threshold commands instead: 2000 ppm (stays in
+`MONITORING`, buzzer pin low), then 100 ppm (`ALARM` with GPIO25 high, then `VENTING` with GPIO26
+high).
+
 ## Hex mode and binary mode
 
 `BSN_UART_HEX=1` (default for `esp32dev`): each outgoing frame is one text line
 `> <HEX>  # <decoded line>`, and the device accepts hex lines as incoming bytes. The input rules are
 the ones of `bsn-decode`: hex bytes separated by whitespace, `:` or `,`; optional `0x` prefixes; `#`
-starts a comment. A bad line (odd digit count, invalid character, longer than 1100 characters) is
+starts a comment; CR, LF or CRLF end a line; a leading `>` is ignored, so an output line can be
+pasted back. A bad line (odd digit count, invalid character, longer than 1100 characters) is
 ignored and answered with a `# bad hex` line; nothing reaches the parser. The frames, the CRC and
 the parser are unchanged: only the byte transport is text.
+
+A full-size `LOG_CHUNK` is about 1100 characters, roughly 95 ms at 115200 baud; `loop()` waits for
+the UART during that time (the 2 KB receive buffer keeps incoming bytes).
 
 `BSN_UART_HEX=0`: raw binary frames on the serial port, for a real board and a host tool. Build with
 `-DBSN_UART_HEX=0` in a copy of the `esp32dev` environment.

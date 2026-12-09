@@ -107,6 +107,9 @@ bool BleLink::write(const std::uint8_t* data, std::size_t len) noexcept {
 void BleLink::poll() {
   if (node_ == nullptr) return;
   std::uint8_t chunk[128];
+  // Drain and feed under the node lock, so a connect/disconnect (which clears the ring under the
+  // same lock) cannot slip in between and let an old connection's bytes reach a new session.
+  lock();
   for (;;) {
     std::size_t n = 0;
     portENTER_CRITICAL(&rx_lock_);
@@ -116,11 +119,17 @@ void BleLink::poll() {
       --rx_size_;
     }
     portEXIT_CRITICAL(&rx_lock_);
-    if (n == 0) return;
-    lock();
+    if (n == 0) break;
     node_->on_bytes(chunk, n);
-    unlock();
   }
+  unlock();
+}
+
+void BleLink::clear_rx() {
+  portENTER_CRITICAL(&rx_lock_);
+  rx_head_ = 0;
+  rx_size_ = 0;
+  portEXIT_CRITICAL(&rx_lock_);
 }
 
 void BleLink::on_connect(std::uint16_t att_mtu) {
@@ -129,11 +138,8 @@ void BleLink::on_connect(std::uint16_t att_mtu) {
   node_->on_disconnect();  // a new connection replaces any previous session
   node_->set_att_mtu(att_mtu < kMinAttMtu ? kMinAttMtu : att_mtu);
   connected_ = true;
+  clear_rx();
   unlock();
-  portENTER_CRITICAL(&rx_lock_);
-  rx_head_ = 0;
-  rx_size_ = 0;
-  portEXIT_CRITICAL(&rx_lock_);
 }
 
 void BleLink::on_disconnect() {
@@ -141,6 +147,7 @@ void BleLink::on_disconnect() {
     lock();
     connected_ = false;
     node_->on_disconnect();
+    clear_rx();  // bytes from the connection that just ended must not be applied later
     unlock();
   }
   start_advertising();

@@ -224,7 +224,8 @@ Custom 128-bit service `24AC5FA0-0C71-4872-A05F-17D09B4B597A`.
 | `response` | `AAF9A53A-F5B1-4A7F-BDA7-2952E5E01DF4` | notify | `ACK`, `NACK`, `LOG_CHUNK` |
 | `status` | `FFC04E30-313C-4784-A123-0F1D9C7D01EA` | read | `STATUS` frame |
 
-The device advertises the local name `BSN-Sim` (macOS simulator) and the service UUID. Outgoing
+The device advertises the service UUID and a local name: `BSN-Sim` (macOS simulator) or
+`BSN-ESP32` (ESP32 BLE build, in the scan response because name and UUID do not fit in 31 bytes). Outgoing
 frames are mapped by `TYPE`: `TELEMETRY` → `telemetry`, `ACK` / `NACK` / `LOG_CHUNK` →
 `response`, `STATUS` → `status` (served on read). One notification or write carries exactly one
 frame. When CoreBluetooth's notification queue is full the device keeps packets in order and
@@ -233,4 +234,11 @@ never drops a response. The first subscription to `telemetry` or `response` star
 (device link state reset) and `ATT_MTU` is taken as `maximumUpdateValueLength + 3`; when no central
 is subscribed the session ends (in-flight transfer aborted).
 
-Over UART the same frames are sent back to back on a single byte stream.
+Over UART the same frames are sent back to back on a single byte stream (firmware built with
+`BSN_UART_HEX=0`). For the Wokwi simulator, whose serial monitor is text, the firmware is built
+with `BSN_UART_HEX=1`: the frames, CRC and parser are unchanged, but each outgoing frame is
+written as one text line `> <HEX>  # <human-readable form>`, and each input line is read with
+the `bsn-decode` input rules (hex bytes, whitespace, `:` or `,` separators, `0x` prefixes, `#`
+comments; CR, LF or CRLF end a line; a leading `>` is ignored, so an output line can be pasted
+back). A line that is not whole hex bytes, or longer than 1100 characters, is answered with a
+`# bad hex: …` line and not fed to the parser.

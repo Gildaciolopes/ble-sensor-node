@@ -41,8 +41,10 @@ void UartLink::poll() {
   }
 #else
   std::uint8_t buf[64];
-  while (Serial.available() > 0) {
-    const size_t n = Serial.readBytes(buf, sizeof buf);
+  // Read only what is already buffered: readBytes() would block for the serial timeout.
+  for (int avail = Serial.available(); avail > 0; avail = Serial.available()) {
+    const size_t want = static_cast<size_t>(avail) < sizeof buf ? static_cast<size_t>(avail) : sizeof buf;
+    const size_t n = Serial.readBytes(buf, want);
     if (n == 0) break;
     node_->on_bytes(buf, n);
   }

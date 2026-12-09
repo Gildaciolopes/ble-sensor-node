@@ -24,7 +24,7 @@ The device logic lives in a hardware-independent C++ core. The same core runs on
 | Target | Transport | Hardware needed |
 |---|---|---|
 | **macOS device simulator** (Swift + `CBPeripheralManager`) | **Real BLE** (the Mac's radio acts as the device) | none: any Mac |
-| **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | BLE on real boards, **UART** in the [Wokwi](https://wokwi.com) simulator | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
+| **ESP32 firmware** (PlatformIO, Arduino + NimBLE) | **UART** in the [Wokwi](https://wokwi.com) simulator; BLE (NimBLE) build-only, não testado em hardware | none to build and simulate (Wokwi does not emulate Bluetooth, so the simulator uses the same protocol over serial) |
 | **Host tests** (GoogleTest, macOS/Clang + Linux/GCC in Docker) | In-memory link with fault injection (drop / duplicate / reorder / corrupt) | none |
 
 Clients:

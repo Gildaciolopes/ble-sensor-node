@@ -45,6 +45,7 @@ class HexLineReader {
   std::size_t byte_count_ = 0;
   bool in_comment_ = false;
   bool overflow_ = false;
+  bool prev_cr_ = false;  // the LF of a CRLF pair is not a second line end
   HexError error_ = HexError::None;
 };
 
