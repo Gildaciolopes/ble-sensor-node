@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test
+.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -26,6 +26,10 @@ sim-macos:
 # Unsigned simulator build of the iPhone app (needs xcodegen); the .xcodeproj is generated, not committed.
 ios-app:
 	cd ios-app && xcodegen generate && xcodebuild build -project BSNMonitor.xcodeproj -scheme BSNMonitor -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build/ios-app CODE_SIGNING_ALLOWED=NO
+
+# Hardware-in-the-loop UI tests on a connected iPhone against sim-macos (see ios-app/README.md).
+hil-ios:
+	scripts/hil-ios.sh
 
 # BSNKit tests on an iOS simulator (package scheme, run from the repo root).
 IOS_SIM ?= $(shell xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')

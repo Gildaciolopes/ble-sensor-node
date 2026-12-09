@@ -47,7 +47,9 @@ into the core client (`bsn_client`), which handles ACKs, retries and log reassem
 `CBCentralManager` / `CBPeripheral` and that protocol. The tests replace it with `FakeCentral`,
 which can be wired to a real `bsn_device`, so the connect, reconnect, command and multi-chunk log
 paths run end to end without a radio, both with `swift test` on macOS and with `xcodebuild test`
-on an iPhone simulator in CI.
+on an iPhone simulator in CI. On real hardware, UI tests on a physical iPhone run against
+`sim-macos` (`scripts/hil-ios.sh`). When a device app stops, macOS keeps the BLE link and only
+removes the GATT service, so the adapter treats an invalidated service as a lost link.
 
 ## Decisions
 

@@ -50,14 +50,17 @@ struct ContentView: View {
     private var connectionSection: some View {
         Section("Connection") {
             LabeledContent("Bluetooth", value: powerText)
-            LabeledContent("State", value: controller.state)
-            LabeledContent("Attempt", value: "\(controller.attempt)")
+            LabeledContent("State") { Text(controller.state).accessibilityIdentifier("conn.state") }
+            LabeledContent("Attempt") {
+                Text("\(controller.attempt)").accessibilityIdentifier("conn.attempt")
+            }
             if controller.state == "RECONNECT_WAIT" {
                 LabeledContent(
                     "Retry in", value: String(format: "%.1f s", Double(controller.retryInMs) / 1000))
             }
             if controller.state == "IDLE" {
                 Button("Connect") { controller.connect(nowMs: nowMs()) }
+                    .accessibilityIdentifier("btn.connect")
                     .disabled(controller.power != .poweredOn)
                 if controller.power != .poweredOn {
                     Text("Turn Bluetooth on and allow access to connect.")
@@ -65,6 +68,7 @@ struct ContentView: View {
                 }
             } else {
                 Button("Disconnect", role: .destructive) { controller.disconnect(nowMs: nowMs()) }
+                    .accessibilityIdentifier("btn.disconnect")
             }
         }
     }
@@ -76,6 +80,7 @@ struct ContentView: View {
                     Text("\(t.ppm)")
                         .font(.system(size: 56, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .accessibilityIdentifier("reading.ppm")
                     Text("ppm").foregroundStyle(.secondary)
                     Spacer()
                     Text(t.state)
@@ -83,6 +88,7 @@ struct ContentView: View {
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(badgeColor(t.state).opacity(0.2), in: Capsule())
                         .foregroundStyle(badgeColor(t.state))
+                        .accessibilityIdentifier("reading.state")
                 }
                 LabeledContent("Uptime", value: "\(t.uptimeS) s")
             } else {
@@ -106,7 +112,9 @@ struct ContentView: View {
                 Text("Threshold \(Int(threshold)) ppm")
             }
             .disabled(!canCommand)
+            .accessibilityIdentifier("ctl.threshold")
             Button("Send threshold") { controller.setThreshold(UInt16(threshold)) }
+                .accessibilityIdentifier("btn.sendThreshold")
                 .disabled(!canCommand)
             Button("Fan on") { controller.setFan(true) }
                 .disabled(!canCommand)
@@ -116,7 +124,10 @@ struct ContentView: View {
                 LabeledContent("Sending", value: busy)
             }
             if let o = controller.lastOutcome {
-                LabeledContent("Last command", value: "\(o.name): \(o.delivered ? "delivered" : "failed")")
+                LabeledContent("Last command") {
+                    Text("\(o.name): \(o.delivered ? "delivered" : "failed")")
+                        .accessibilityIdentifier("cmd.outcome")
+                }
             }
         }
     }
@@ -125,7 +136,9 @@ struct ContentView: View {
         Section("Device status") {
             if let s = controller.status {
                 LabeledContent("Firmware", value: s.firmware)
-                LabeledContent("Threshold", value: "\(s.thresholdPpm) ppm")
+                LabeledContent("Threshold") {
+                    Text("\(s.thresholdPpm) ppm").accessibilityIdentifier("status.threshold")
+                }
                 LabeledContent("Fan", value: s.fanOn ? "on" : "off")
             } else {
                 Text("No status").foregroundStyle(.secondary)
@@ -145,8 +158,9 @@ struct ContentView: View {
     private var logSection: some View {
         Section("Event log") {
             Button("Download log") { controller.downloadLog() }
+                .accessibilityIdentifier("btn.downloadLog")
                 .disabled(controller.state != "READY")
-            LabeledContent("Log", value: logText)
+            LabeledContent("Log") { Text(logText).accessibilityIdentifier("log.state") }
             ForEach(Array(controller.logRecords.enumerated()), id: \.offset) { _, e in
                 HStack {
                     Text("\(e.uptimeS) s").monospacedDigit()

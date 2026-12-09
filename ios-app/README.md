@@ -33,6 +33,27 @@ off, and cannot connect. Use it to check the layout only.
 4. On the iPhone: enable Developer Mode (Settings → Privacy & Security → Developer Mode), and
    trust the developer in Settings → General → VPN & Device Management.
 
+## Hardware-in-the-loop test
+
+`UITests/HardwareInTheLoopTests.swift` drives the app on a physical iPhone over real BLE against
+`sim-macos` on the Mac next to it. `scripts/hil-ios.sh` (or `make hil-ios`) runs it and quits and
+relaunches the Mac app when the reconnect test asks for it. Needs: the iPhone paired with the
+Mac, unlocked and in Developer Mode, Bluetooth on and allowed for BSN Monitor, and your team in
+`Config/Local.xcconfig`. It is not part of CI (no Bluetooth there).
+
+| Test | Checks |
+|---|---|
+| `testConnectSendCommandAndDownloadLog` | Connect → READY, live telemetry, threshold command delivered and read back in the status, log download completes |
+| `testReconnectsAfterDeviceRestart` | Mac app quit → RECONNECT_WAIT with growing attempts; Mac app relaunched → READY with the backoff reset |
+
+Last run: 2026-12-09, iPhone 15 (iOS 26.7.3) ↔ MacBook (macOS 26.4): both tests passed, twice in a
+row. The first run found a real bug: when the device app quits, macOS keeps the BLE link up and
+only removes the GATT service, so the iPhone never saw a disconnect. The adapter now treats an
+invalidated service as a lost link.
+
+The table below covers what the UI tests do not: alarm-time commands, Bluetooth off and fault
+injection.
+
 ## Manual test: Mac simulator ↔ iPhone
 
 Start `sim-macos` (BSNSimulator) on the Mac, then:
