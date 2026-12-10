@@ -54,6 +54,10 @@ Re-run with protocol draft 0.2 (command result in the ACK) on 2026-12-09, same d
 tests passed; the threshold command showed "applied" and Fan on in MONITORING showed "rejected:
 not allowed in this state".
 
+Each `BSN-HIL` step also keeps a screenshot in `build/hil-ios.xcresult`; `scripts/hil-gif.sh`
+(`make hil-gif`) turns the screenshots of the last run into `docs/media/ios-hil.gif`, the
+animation in the main README (from the 2026-12-10 run, same devices, both tests passing).
+
 The table below covers what the UI tests do not: alarm-time commands, Bluetooth off and fault
 injection.
 

@@ -3,7 +3,8 @@
 [![CI](https://github.com/Gildaciolopes/ble-sensor-node/actions/workflows/ci.yml/badge.svg)](https://github.com/Gildaciolopes/ble-sensor-node/actions/workflows/ci.yml)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C)
 ![Swift](https://img.shields.io/badge/Swift-CoreBluetooth-F05138)
-![status](https://img.shields.io/badge/status-in%20progress-orange)
+![status](https://img.shields.io/badge/status-feature--complete-brightgreen)
+[![release](https://img.shields.io/github/v/release/Gildaciolopes/ble-sensor-node)](https://github.com/Gildaciolopes/ble-sensor-node/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A gas-leak sensor node that talks to an iPhone over **Bluetooth Low Energy**, built around a
@@ -22,8 +23,21 @@ re-ACKed but not applied twice, and the data arrives identical. The run is simul
 so it prints the same trace every time; a golden test in CI checks it line by line
 ([tools/demo](tools/demo/README.md)).*
 
-> **Status: work in progress.** This repository is built in the open, spec first. The checklist
-> below shows exactly what works today. Nothing is marked done until it has tests and runs in CI.
+<img src="docs/media/ios-hil.gif" alt="BSN Monitor on an iPhone 15 over real BLE" width="260" align="right">
+
+**On real hardware**: the iOS app on an iPhone 15 talking over Bluetooth to the macOS device
+simulator, captured by the [hardware-in-the-loop UI test](ios-app/README.md#hardware-in-the-loop-test):
+connect, live reading, a threshold command the device **applied**, a fan command it **rejected**
+(not allowed outside ALARM, reported in the ACK), the event log, then the Mac app is quit and the
+iPhone reconnects with backoff. Each frame is a screenshot the test took at that step
+(`make hil-ios && scripts/hil-gif.sh`).
+
+> **Status: feature-complete** (release [v0.2.0](https://github.com/Gildaciolopes/ble-sensor-node/releases/tag/v0.2.0)).
+> Built in the open, spec first (`specs/`). Every item in the checklist below has tests and runs in
+> CI. The one open item is BLE on the ESP32: it compiles, but it has not run on a board yet. The
+> protocol is still marked draft (0.2).
+
+<br clear="right">
 
 ## Why it runs without hardware
 

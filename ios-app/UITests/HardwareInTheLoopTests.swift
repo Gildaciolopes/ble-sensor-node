@@ -58,6 +58,7 @@ final class HardwareInTheLoopTests: XCTestCase {
         reveal(app.buttons["btn.downloadLog"])
         app.buttons["btn.downloadLog"].tap()
         waitFor(app.staticTexts["log.state"], labelContains: "Done", timeout: 15)
+        app.swipeUp()  // show the downloaded records in the screenshot
         mark("log \(value(app.staticTexts["log.state"]))")
     }
 
@@ -82,6 +83,7 @@ final class HardwareInTheLoopTests: XCTestCase {
         XCTAssertTrue(connect.waitForExistence(timeout: 10))
         app.tap()  // lets the interruption monitor handle a pending permission alert
         waitForEnabled(connect, timeout: 15)
+        mark("IDLE, Bluetooth on")
         // A system banner can cover the top row for a moment after launch: retry, then tap the
         // element's coordinate.
         for _ in 0..<5 where !connect.isHittable { sleep(1) }
@@ -94,9 +96,15 @@ final class HardwareInTheLoopTests: XCTestCase {
         mark("READY")
     }
 
-    /// Printed to the xcodebuild log, where `scripts/hil-ios.sh` watches for it.
+    /// Printed to the xcodebuild log, where `scripts/hil-ios.sh` watches for it. Each mark also
+    /// keeps a screenshot in the result bundle (`build/hil-ios.xcresult`), used for the README GIF.
     private func mark(_ text: String) {
-        XCTContext.runActivity(named: "BSN-HIL \(text)") { _ in }
+        XCTContext.runActivity(named: "BSN-HIL \(text)") { activity in
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "BSN-HIL \(text)"
+            shot.lifetime = .keepAlways
+            activity.add(shot)
+        }
         print("BSN-HIL \(text)")
     }
 
