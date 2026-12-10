@@ -31,12 +31,15 @@ fi
 
 (cd ios-app && xcodegen generate --quiet)
 LOG="build/hil-ios.log"
+RESULT="build/hil-ios.xcresult"  # screenshots of every BSN-HIL step (see scripts/hil-gif.sh)
 mkdir -p build
+rm -rf "$RESULT"
 echo "running HIL tests on iPhone $IPHONE (log: $LOG)"
 
 set +e
 xcodebuild test -project ios-app/BSNMonitor.xcodeproj -scheme BSNMonitor \
-  -destination "id=$IPHONE" -derivedDataPath build/ios-device -allowProvisioningUpdates 2>&1 |
+  -destination "id=$IPHONE" -derivedDataPath build/ios-device -resultBundlePath "$RESULT" \
+  -allowProvisioningUpdates 2>&1 |
   tee "$LOG" | while IFS= read -r line; do
     case "$line" in
       *"BSN-HIL QUIT_MAC_APP"*) pgrep -x BSNSimulator >/dev/null && { echo ">> quitting sim-macos"; quit_sim; } ;;

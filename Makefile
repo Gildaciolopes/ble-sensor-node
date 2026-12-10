@@ -4,7 +4,7 @@ CLANG_FORMAT ?= uvx clang-format==23.1.5
 PIO ?= $(shell command -v pio 2>/dev/null || echo uvx --from platformio pio)
 CPP_SOURCES := $(shell find core firmware/src firmware/lib firmware/test tools -name '*.cpp' -o -name '*.hpp' -o -name '*.h' 2>/dev/null)
 
-.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios demo demo-gif
+.PHONY: build test lint test-linux format firmware clean decode swift-test sim-macos ios-app ios-test hil-ios hil-gif demo demo-gif
 
 build:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
@@ -30,6 +30,10 @@ ios-app:
 # Hardware-in-the-loop UI tests on a connected iPhone against sim-macos (see ios-app/README.md).
 hil-ios:
 	scripts/hil-ios.sh
+
+# Rebuild docs/media/ios-hil.gif from the screenshots of the last `make hil-ios` run.
+hil-gif:
+	scripts/hil-gif.sh
 
 # BSNKit tests on an iOS simulator (package scheme, run from the repo root).
 IOS_SIM ?= $(shell xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
